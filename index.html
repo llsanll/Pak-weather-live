@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PakWeather  Live Pakistan Weather Intelligence</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Syne+Mono&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --ink: #080810;
+      --ink2: #0f0f1a;
+      --surface: #13131e;
+      --surface2: #1a1a28;
+      --surface3: #202030;
+      --border: rgba(255,255,255,0.06);
+      --border2: rgba(255,255,255,0.11);
+      --ember: #ff6b35;
+      --ember2: #ff9a5c;
+      --sky: #38bdf8;
+      --sky2: #7dd3fc;
+      --storm: #818cf8;
+      --gold: #fbbf24;
+      --jade: #34d399;
+      --rose: #fb7185;
+      --text: #eeeef8;
+      --muted: #5a6272;
+      --muted2: #8b95a8;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+
+    body {
+      background: var(--ink);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===== GRAIN OVERLAY ===== */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      pointer-events: none; z-index: 9999; opacity: 0.018;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      background-size: 128px 128px;
+    }
+
+    /* ===== ANIMATED BACKGROUND ORBS ===== */
+    .bg-orbs {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+    }
+    .bg-orb {
+      position: absolute; border-radius: 50%;
+      filter: blur(80px); opacity: 0;
+      animation: orbFloat 20s ease-in-out infinite;
+    }
+    .bg-orb-1 { width:500px;height:500px;background:radial-gradient(circle,rgba(255,107,53,0.08),transparent 70%);top:-100px;right:-100px;animation-delay:0s; }
+    .bg-orb-2 { width:400px;height:400px;background:radial-gradient(circle,rgba(56,189,248,0.06),transparent 70%);bottom:-100px;left:-100px;animation-delay:-7s; }
+    .bg-orb-3 { width:350px;height:350px;background:radial-gradient(circle,rgba(129,140,248,0.05),transparent 70%);top:40%;left:40%;animation-delay:-14s; }
+
+    @keyframes orbFloat {
+      0%,100% { opacity:1;transform:translate(0,0) scale(1); }
+      33% { opacity:0.7;transform:translate(30px,-20px) scale(1.05); }
+      66% { opacity:0.9;transform:translate(-20px,30px) scale(0.95); }
+    }
+
+    /* ===== NAV ===== */
+    nav {
+      position: fixed; top:0;left:0;right:0; z-index:500;
+      height:64px;
+      display:flex;align-items:center;justify-content:space-between;
+      padding:0 2.5rem;
+      background:rgba(8,8,16,0.88);
+      backdrop-filter:blur(28px) saturate(1.5);
+      border-bottom:1px solid var(--border);
+      transition:box-shadow 0.3s;
+    }
+    nav.scrolled { box-shadow:0 4px 40px rgba(0,0,0,0.4); }
+
+    .nav-logo {
+      font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;
+      letter-spacing:-0.5px;display:flex;align-items:center;gap:0.5rem;cursor:pointer;
+      position:relative;
+    }
+    .logo-dot {
+      width:8px;height:8px;border-radius:50%;
+      background:var(--ember);box-shadow:0 0 14px var(--ember);
+      animation:breathe 2.5s ease-in-out infinite;
+    }
+    .nav-logo span { color:var(--ember); }
+    .nav-logo .logo-tagline {
+      font-family:'Syne Mono',monospace;font-size:0.58rem;
+      color:var(--muted);letter-spacing:1.5px;font-weight:400;
+      position:absolute;bottom:-12px;left:18px;text-transform:uppercase;
+    }
+
+    .nav-links { display:flex;list-style:none;gap:0.2rem; }
+    .nav-links a {
+      display:block;padding:0.4rem 0.9rem;border-radius:6px;
+      color:var(--muted2);text-decoration:none;font-size:0.82rem;font-weight:500;
+      letter-spacing:0.2px;transition:all 0.2s;cursor:pointer;
+    }
+    .nav-links a:hover { color:var(--text);background:rgba(255,255,255,0.06); }
+    .nav-links a.active { color:var(--text);background:rgba(255,255,255,0.08); }
+
+    .nav-right { display:flex;align-items:center;gap:0.75rem; }
+    .live-badge {
+      display:flex;align-items:center;gap:0.4rem;
+      font-family:'Syne Mono',monospace;font-size:0.65rem;
+      color:var(--jade);background:rgba(52,211,153,0.08);
+      border:1px solid rgba(52,211,153,0.2);padding:0.3rem 0.75rem;border-radius:20px;letter-spacing:1px;
+    }
+    .live-badge::before {
+      content:'';width:6px;height:6px;border-radius:50%;
+      background:var(--jade);box-shadow:0 0 8px var(--jade);animation:breathe 1.8s infinite;
+    }
+    #nav-time {
+      font-family:'Syne Mono',monospace;font-size:0.7rem;
+      color:var(--muted);letter-spacing:0.5px;
+    }
+
+    .hamburger { display:none;flex-direction:column;gap:5px;cursor:pointer;background:none;border:none;padding:4px; }
+    .hamburger span { width:22px;height:2px;background:var(--text);border-radius:2px;transition:0.3s;display:block; }
+    .hamburger.open span:nth-child(1) { transform:rotate(45deg) translate(5px,5px); }
+    .hamburger.open span:nth-child(2) { opacity:0; }
+    .hamburger.open span:nth-child(3) { transform:rotate(-45deg) translate(5px,-5px); }
+
+    /* ===== SECTIONS ===== */
+    section { display:none; }
+    section.active { display:block; }
+
+    /* ===== API BANNER ===== */
+    #api-banner {
+      position:fixed;top:64px;left:0;right:0;z-index:400;
+      background:linear-gradient(90deg,rgba(13,13,26,0.97),rgba(22,22,38,0.97));
+      border-bottom:1px solid rgba(251,191,36,0.2);
+      padding:0.75rem 2.5rem;
+      display:flex;align-items:center;gap:0.9rem;flex-wrap:wrap;
+      backdrop-filter:blur(16px);
+      transition:all 0.3s;
+    }
+    #api-banner.hidden { display:none; }
+    .apib-icon { font-size:1.1rem; }
+    .apib-label { font-size:0.8rem;color:var(--muted2);white-space:nowrap; }
+    .apib-label strong { color:var(--gold); }
+    .apib-input {
+      flex:1;min-width:240px;max-width:400px;
+      background:rgba(255,255,255,0.05);border:1px solid rgba(251,191,36,0.25);
+      border-radius:8px;padding:0.45rem 0.85rem;
+      color:var(--text);font-family:'Syne Mono',monospace;font-size:0.76rem;
+      letter-spacing:0.5px;outline:none;transition:border-color 0.2s,box-shadow 0.2s;
+    }
+    .apib-input:focus { border-color:var(--gold);box-shadow:0 0 0 3px rgba(251,191,36,0.08); }
+    .apib-input::placeholder { color:var(--muted);font-size:0.7rem; }
+    .apib-btn {
+      background:linear-gradient(135deg,var(--gold),var(--ember));color:#0a0a0f;
+      border:none;border-radius:8px;padding:0.45rem 1.1rem;
+      font-family:'Outfit',sans-serif;font-weight:700;font-size:0.78rem;
+      cursor:pointer;transition:all 0.2s;white-space:nowrap;
+    }
+    .apib-btn:hover { transform:translateY(-1px);box-shadow:0 6px 20px rgba(251,191,36,0.3); }
+    .apib-btn:active { transform:translateY(0); }
+    .apib-link { font-size:0.71rem;color:var(--muted);text-decoration:none;white-space:nowrap;transition:color 0.2s; }
+    .apib-link:hover { color:var(--gold); }
+    .apib-dismiss { background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:0 0.5rem;transition:color 0.2s;flex-shrink:0; }
+    .apib-dismiss:hover { color:var(--text); }
+    .apib-status { font-size:0.72rem;font-family:'Syne Mono',monospace;padding:0.28rem 0.7rem;border-radius:20px;white-space:nowrap; }
+    .apib-status.ok { color:var(--jade);background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.25); }
+    .apib-status.err { color:var(--rose);background:rgba(251,113,133,0.1);border:1px solid rgba(251,113,133,0.25); }
+    .apib-status.loading { color:var(--gold);background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.2); }
+    .last-updated { font-family:'Syne Mono',monospace;font-size:0.62rem;color:var(--muted);margin-left:auto;white-space:nowrap; }
+
+    body.has-banner #sec-home .hero { padding-top:calc(64px + 50px); }
+    body.has-banner .page-section { padding-top:calc(64px + 50px); }
+    body.has-banner .detail-wrap { padding-top:calc(64px + 50px); }
+
+    /* ===== HERO ===== */
+    #sec-home { min-height:100vh;position:relative;z-index:1; }
+    .hero {
+      min-height:100vh;display:grid;grid-template-columns:1fr 1fr;
+      align-items:center;position:relative;overflow:hidden;padding-top:64px;
+    }
+    .hero-bg {
+      position:absolute;inset:0;
+      background:
+        radial-gradient(ellipse 60% 70% at 80% 50%,rgba(255,107,53,0.07) 0%,transparent 70%),
+        radial-gradient(ellipse 40% 50% at 15% 30%,rgba(56,189,248,0.05) 0%,transparent 60%),
+        radial-gradient(ellipse 30% 40% at 80% 85%,rgba(129,140,248,0.04) 0%,transparent 60%);
+    }
+    .hero-grid-lines {
+      position:absolute;inset:0;overflow:hidden;opacity:0.25;
+    }
+    .hero-grid-lines svg { width:100%;height:100%; }
+
+    /* Floating particles */
+    .particles { position:absolute;inset:0;pointer-events:none;overflow:hidden; }
+    .particle {
+      position:absolute;width:2px;height:2px;border-radius:50%;
+      background:var(--ember);opacity:0;
+      animation:particleFloat var(--dur,8s) var(--delay,0s) ease-in-out infinite;
+    }
+    @keyframes particleFloat {
+      0% { opacity:0;transform:translateY(100vh) translateX(0); }
+      10% { opacity:0.6; }
+      90% { opacity:0.3; }
+      100% { opacity:0;transform:translateY(-50px) translateX(var(--dx,20px)); }
+    }
+
+    .hero-left {
+      padding:4rem 3.5rem 4rem 5rem;position:relative;z-index:2;
+      animation:fadeUp 0.9s 0.1s ease both;
+    }
+    .hero-eyebrow {
+      display:inline-flex;align-items:center;gap:0.6rem;margin-bottom:2rem;
+    }
+    .eyebrow-line { width:32px;height:1px;background:var(--ember); }
+    .eyebrow-text { font-family:'Syne Mono',monospace;font-size:0.68rem;letter-spacing:2.5px;color:var(--ember);text-transform:uppercase; }
+    .hero h1 {
+      font-family:'Syne',sans-serif;font-weight:800;
+      font-size:clamp(3rem,5.5vw,5.5rem);line-height:0.93;letter-spacing:-2.5px;margin-bottom:1.75rem;
+    }
+    .hero h1 em {
+      font-style:normal;
+      background:linear-gradient(135deg,var(--ember) 0%,var(--gold) 50%,var(--ember2) 100%);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+      animation:shimmerText 4s ease infinite;
+      background-size:200% 200%;
+    }
+    @keyframes shimmerText {
+      0%,100% { background-position:0% 50%; }
+      50% { background-position:100% 50%; }
+    }
+    .hero-desc { color:var(--muted2);font-size:1rem;line-height:1.8;max-width:440px;margin-bottom:2.5rem; }
+    .hero-stats {
+      display:flex;gap:2.5rem;margin-bottom:2.5rem;padding:1.5rem 0;
+      border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+    }
+    .h-stat-num {
+      font-family:'Syne',sans-serif;font-weight:800;font-size:2rem;
+      color:var(--text);line-height:1;letter-spacing:-1px;
+    }
+    .h-stat-num .unit { font-size:1rem;color:var(--ember); }
+    .h-stat-lbl { font-size:0.7rem;color:var(--muted);margin-top:0.3rem;text-transform:uppercase;letter-spacing:1px; }
+    .hero-btns { display:flex;gap:0.75rem;flex-wrap:wrap; }
+
+    .btn-main {
+      display:inline-flex;align-items:center;gap:0.5rem;
+      padding:0.8rem 1.75rem;border-radius:8px;
+      font-family:'Outfit',sans-serif;font-weight:600;font-size:0.88rem;
+      cursor:pointer;border:none;transition:all 0.25s;text-decoration:none;
+    }
+    .btn-fire {
+      background:linear-gradient(135deg,var(--ember),var(--gold));color:#0a0a0f;
+      position:relative;overflow:hidden;
+    }
+    .btn-fire::before {
+      content:'';position:absolute;inset:0;
+      background:linear-gradient(135deg,var(--gold),var(--ember2));
+      opacity:0;transition:opacity 0.25s;
+    }
+    .btn-fire:hover::before { opacity:1; }
+    .btn-fire:hover { transform:translateY(-2px);box-shadow:0 12px 32px rgba(255,107,53,0.4); }
+    .btn-fire span { position:relative;z-index:1; }
+    .btn-ghost {
+      background:rgba(255,255,255,0.05);color:var(--text);
+      border:1px solid var(--border2);
+    }
+    .btn-ghost:hover { background:rgba(255,255,255,0.09);border-color:rgba(255,255,255,0.18);transform:translateY(-1px); }
+
+    /* Hero Weather Card */
+    .hero-right {
+      position:relative;z-index:2;display:flex;align-items:center;justify-content:center;
+      padding:4rem 5rem 4rem 2rem;animation:fadeUp 0.9s 0.25s ease both;
+    }
+    .hero-weather-card {
+      background:var(--surface);border:1px solid var(--border2);border-radius:24px;
+      padding:2.5rem;width:100%;max-width:420px;
+      box-shadow:0 40px 100px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.03) inset;
+      position:relative;overflow:hidden;transition:transform 0.4s;
+    }
+    .hero-weather-card:hover { transform:translateY(-4px); }
+    .hero-weather-card::before {
+      content:'';position:absolute;top:-60px;right:-60px;width:200px;height:200px;border-radius:50%;
+      background:radial-gradient(circle,rgba(255,107,53,0.12),transparent 70%);pointer-events:none;
+    }
+    .hwc-header { display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.25rem; }
+    .hwc-city { font-family:'Syne',sans-serif;font-weight:700;font-size:0.9rem;letter-spacing:1px;color:var(--text);text-transform:uppercase; }
+    .hwc-country { font-size:0.72rem;color:var(--muted);margin-top:0.2rem; }
+    .hwc-live-dot { display:flex;align-items:center;gap:0.4rem;font-family:'Syne Mono',monospace;font-size:0.62rem;color:var(--jade);letter-spacing:1px; }
+    .hwc-live-dot::before { content:'';width:6px;height:6px;border-radius:50%;background:var(--jade);box-shadow:0 0 6px var(--jade);animation:breathe 1.8s infinite;flex-shrink:0; }
+    .hwc-temp-row { display:flex;align-items:flex-start;gap:0.75rem;margin-bottom:1rem; }
+    .hwc-icon { font-size:4.5rem;line-height:1;filter:drop-shadow(0 8px 20px rgba(255,107,53,0.3));transition:transform 0.3s; }
+    .hwc-icon:hover { transform:scale(1.1) rotate(5deg); }
+    .hwc-temp {
+      font-family:'Syne',sans-serif;font-weight:800;font-size:5.5rem;line-height:0.88;
+      letter-spacing:-4px;color:var(--text);
+    }
+    .hwc-temp sup { font-size:2rem;letter-spacing:0;vertical-align:super;color:var(--muted2); }
+    .hwc-condition { font-size:0.95rem;color:var(--muted2);margin-bottom:1.5rem; }
+    .hwc-grid {
+      display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;
+      padding-top:1.25rem;border-top:1px solid var(--border);
+    }
+    .hwc-stat { display:flex;flex-direction:column;gap:0.2rem; }
+    .hwc-stat-lbl { font-size:0.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px; }
+    .hwc-stat-val { font-family:'Syne',sans-serif;font-weight:600;font-size:1rem;color:var(--text); }
+    .hwc-forecast {
+      display:flex;gap:0.5rem;margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--border);
+    }
+    .hwc-fday {
+      flex:1;text-align:center;background:rgba(255,255,255,0.025);border-radius:10px;padding:0.6rem 0.25rem;
+      border:1px solid var(--border);transition:all 0.2s;
+    }
+    .hwc-fday:hover { background:rgba(255,107,53,0.05);border-color:rgba(255,107,53,0.2);transform:translateY(-2px); }
+    .hwc-fday-name { font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px; }
+    .hwc-fday-icon { font-size:1.1rem;margin:0.3rem 0; }
+    .hwc-fday-hi { font-size:0.8rem;font-weight:600;color:var(--ember2); }
+    .hwc-fday-lo { font-size:0.7rem;color:var(--muted); }
+
+    /* ===== PAGE SECTIONS ===== */
+    .page-section { padding-top:64px;min-height:100vh;position:relative;z-index:1; }
+    .sec-header { padding:3.5rem 5rem 2.5rem;max-width:1400px;margin:0 auto; }
+    .sec-tag {
+      display:inline-flex;align-items:center;gap:0.5rem;
+      font-family:'Syne Mono',monospace;font-size:0.68rem;
+      color:var(--ember);text-transform:uppercase;letter-spacing:2px;margin-bottom:1rem;
+    }
+    .sec-tag::before { content:'';width:20px;height:1px;background:var(--ember); }
+    .sec-header h2 {
+      font-family:'Syne',sans-serif;font-weight:800;
+      font-size:clamp(2.2rem,4vw,3.5rem);letter-spacing:-2px;line-height:1;margin-bottom:0.75rem;
+    }
+    .sec-header p { color:var(--muted2);font-size:0.95rem;max-width:480px; }
+
+    /* Search & Filter Bar */
+    .cities-controls {
+      padding:0 5rem 1.5rem;max-width:1400px;margin:0 auto;
+      display:flex;align-items:center;gap:1rem;flex-wrap:wrap;
+    }
+    .city-search {
+      flex:1;min-width:220px;max-width:340px;
+      background:var(--surface);border:1px solid var(--border2);
+      border-radius:10px;padding:0.6rem 1rem;
+      color:var(--text);font-family:'Outfit',sans-serif;font-size:0.88rem;
+      outline:none;transition:border-color 0.2s,box-shadow 0.2s;
+    }
+    .city-search:focus { border-color:rgba(255,107,53,0.4);box-shadow:0 0 0 3px rgba(255,107,53,0.06); }
+    .city-search::placeholder { color:var(--muted); }
+    .filter-btns { display:flex;gap:0.5rem;flex-wrap:wrap; }
+    .filter-btn {
+      padding:0.45rem 0.9rem;border-radius:20px;font-size:0.75rem;font-weight:600;
+      cursor:pointer;border:1px solid var(--border);background:transparent;
+      color:var(--muted2);font-family:'Outfit',sans-serif;transition:all 0.2s;
+    }
+    .filter-btn:hover { color:var(--text);border-color:var(--border2); }
+    .filter-btn.active { background:rgba(255,107,53,0.12);border-color:rgba(255,107,53,0.4);color:var(--ember); }
+    .cities-count {
+      font-family:'Syne Mono',monospace;font-size:0.7rem;color:var(--muted);
+      margin-left:auto;white-space:nowrap;
+    }
+
+    /* ===== CITY CARDS ===== */
+    .cards-grid {
+      display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));
+      gap:1.25rem;padding:0 5rem 5rem;max-width:1400px;margin:0 auto;
+    }
+    .city-card {
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:18px;overflow:hidden;cursor:pointer;
+      transition:all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+      position:relative;
+      animation:cardIn 0.5s ease both;
+    }
+    @keyframes cardIn {
+      from { opacity:0;transform:translateY(16px) scale(0.98); }
+      to   { opacity:1;transform:translateY(0) scale(1); }
+    }
+    .city-card:hover {
+      border-color:rgba(255,107,53,0.35);
+      transform:translateY(-8px) scale(1.01);
+      box-shadow:0 24px 60px rgba(0,0,0,0.5),0 0 0 1px rgba(255,107,53,0.08);
+    }
+    .card-banner {
+      height:120px;position:relative;display:flex;align-items:center;
+      justify-content:space-between;padding:1.25rem 1.5rem;overflow:hidden;
+    }
+    .card-banner-emoji { font-size:3.5rem;position:relative;z-index:1;filter:drop-shadow(0 4px 16px rgba(0,0,0,0.5));transition:transform 0.3s; }
+    .city-card:hover .card-banner-emoji { transform:scale(1.1) rotate(-5deg); }
+    .card-banner-temp {
+      font-family:'Syne',sans-serif;font-weight:800;font-size:3rem;
+      letter-spacing:-2px;line-height:1;position:relative;z-index:1;
+    }
+    .card-banner-temp sup { font-size:1.2rem;vertical-align:super;letter-spacing:0;color:var(--muted2); }
+    .card-banner-glow { position:absolute;inset:0;opacity:0;transition:opacity 0.35s; }
+    .city-card:hover .card-banner-glow { opacity:1; }
+    .card-body { padding:1.25rem 1.5rem 1.5rem; }
+    .card-tag {
+      display:inline-flex;align-items:center;gap:0.35rem;
+      font-family:'Syne Mono',monospace;font-size:0.63rem;letter-spacing:1.5px;
+      text-transform:uppercase;padding:0.22rem 0.6rem;border-radius:4px;margin-bottom:0.75rem;border:1px solid;
+    }
+    .tag-hot { color:var(--ember);background:rgba(255,107,53,0.08);border-color:rgba(255,107,53,0.25); }
+    .tag-cold { color:var(--sky);background:rgba(56,189,248,0.08);border-color:rgba(56,189,248,0.25); }
+    .tag-mild { color:var(--jade);background:rgba(52,211,153,0.08);border-color:rgba(52,211,153,0.25); }
+    .tag-rain { color:var(--storm);background:rgba(129,140,248,0.08);border-color:rgba(129,140,248,0.25); }
+    .city-card h3 { font-family:'Syne',sans-serif;font-weight:700;font-size:1.2rem;letter-spacing:-0.5px;margin-bottom:0.3rem; }
+    .city-card .card-province { font-size:0.75rem;color:var(--muted);margin-bottom:0.75rem; }
+    .city-card .card-desc { font-size:0.82rem;color:var(--muted2);line-height:1.6;margin-bottom:1rem; }
+    .card-metrics {
+      display:grid;grid-template-columns:repeat(4,1fr);gap:0.5rem;
+      padding-top:1rem;border-top:1px solid var(--border);
+    }
+    .cm-item { text-align:center; }
+    .cm-val { font-family:'Syne',sans-serif;font-weight:600;font-size:0.9rem;color:var(--text); }
+    .cm-lbl { font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-top:0.15rem; }
+
+    /* ===== SHIMMER LOADING ===== */
+    .card-loading { position:relative;overflow:hidden; }
+    .card-loading::after {
+      content:'';position:absolute;inset:0;
+      background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,0.03) 50%,transparent 100%);
+      animation:shimmer 1.5s infinite;
+    }
+    @keyframes shimmer { 0% { transform:translateX(-100%); } 100% { transform:translateX(100%); } }
+    .live-dot {
+      display:inline-block;width:5px;height:5px;border-radius:50%;
+      background:var(--jade);box-shadow:0 0 5px var(--jade);margin-left:5px;
+      vertical-align:middle;animation:breathe 1.8s infinite;
+    }
+
+    /* ===== DETAIL VIEW ===== */
+    .detail-wrap { position:relative;z-index:1; }
+    .detail-header { padding:3rem 5rem 2rem;max-width:1400px;margin:0 auto; }
+    .detail-top { display:grid;grid-template-columns:1fr auto;gap:2rem;align-items:start; }
+    .detail-city-name {
+      font-family:'Syne',sans-serif;font-weight:800;
+      font-size:clamp(3.5rem,6vw,6rem);letter-spacing:-3px;line-height:0.9;margin-bottom:0.4rem;
+    }
+    .detail-province { font-size:0.85rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:1.5rem; }
+    .detail-temp-display { display:flex;align-items:flex-start;gap:1rem; }
+    .dt-main-temp {
+      font-family:'Syne',sans-serif;font-weight:800;font-size:7rem;
+      letter-spacing:-5px;line-height:0.85;
+      background:linear-gradient(135deg,var(--ember),var(--gold));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    .dt-main-temp sup { font-size:2.5rem;letter-spacing:0;vertical-align:super; }
+    .dt-side { display:flex;flex-direction:column;gap:0.35rem;padding-top:1rem; }
+    .dt-side-item { font-size:0.85rem;color:var(--muted2); }
+    .dt-side-item strong { color:var(--text);font-weight:600; }
+    .dt-condition { font-size:1.1rem;color:var(--muted2);margin-top:0.75rem; }
+    .feels-box {
+      background:var(--surface);border:1px solid var(--border2);border-radius:16px;
+      padding:1.5rem 2rem;text-align:right;
+    }
+    .feels-lbl { font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:0.25rem; }
+    .feels-val {
+      font-family:'Syne',sans-serif;font-weight:800;font-size:3.5rem;
+      letter-spacing:-3px;color:var(--gold);
+    }
+    .feels-extras { margin-top:1rem;display:flex;flex-direction:column;gap:0.35rem; }
+    .feels-extras span { font-size:0.82rem;color:var(--muted2); }
+    .detail-stats-row {
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+      gap:1rem;padding:2rem 5rem;max-width:1400px;margin:0 auto;
+    }
+    .ds-card {
+      background:var(--surface);border:1px solid var(--border);border-radius:12px;
+      padding:1.25rem;text-align:center;transition:all 0.25s;position:relative;overflow:hidden;
+    }
+    .ds-card:hover { border-color:rgba(255,107,53,0.3);transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,0.3); }
+    .ds-card::after { content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--ember);transform:scaleX(0);transition:transform 0.3s;transform-origin:left; }
+    .ds-card:hover::after { transform:scaleX(1); }
+    .ds-icon { font-size:1.75rem;margin-bottom:0.5rem; }
+    .ds-val { font-family:'Syne',sans-serif;font-weight:700;font-size:1.5rem;letter-spacing:-0.5px;color:var(--ember); }
+    .ds-lbl { font-size:0.63rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:0.25rem; }
+    .detail-content {
+      max-width:1400px;margin:0 auto;padding:0 5rem 5rem;
+      display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;
+    }
+    .detail-section {
+      background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.75rem;
+      animation:fadeUp 0.4s ease both;
+    }
+    .detail-section.full-width { grid-column:1/-1; }
+    .detail-section h3 {
+      font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;letter-spacing:-0.3px;
+      color:var(--text);margin-bottom:1.25rem;display:flex;align-items:center;gap:0.5rem;
+    }
+    .forecast-row { display:grid;grid-template-columns:repeat(7,1fr);gap:0.6rem; }
+    .fd {
+      text-align:center;background:rgba(255,255,255,0.025);border:1px solid var(--border);
+      border-radius:10px;padding:0.85rem 0.3rem;transition:all 0.2s;
+    }
+    .fd:hover { border-color:rgba(255,107,53,0.3);background:rgba(255,107,53,0.04);transform:translateY(-3px); }
+    .fd .d-name { font-size:0.63rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.4rem; }
+    .fd .d-icon { font-size:1.4rem;margin-bottom:0.4rem; }
+    .fd .d-hi { font-family:'Syne',sans-serif;font-weight:700;font-size:1.1rem;color:var(--ember2); }
+    .fd .d-lo { font-size:0.7rem;color:var(--muted); }
+    .alert-item {
+      display:flex;gap:0.75rem;padding:1rem 1.25rem;
+      background:rgba(251,191,36,0.04);border:1px solid rgba(251,191,36,0.18);
+      border-radius:10px;margin-bottom:0.75rem;transition:border-color 0.2s;
+    }
+    .alert-item:hover { border-color:rgba(251,191,36,0.35); }
+    .alert-item:last-child { margin-bottom:0; }
+    .alert-ico { font-size:1.3rem;flex-shrink:0; }
+    .alert-body { font-size:0.83rem;line-height:1.65;color:var(--muted2); }
+    .alert-body strong { color:var(--gold);display:block;font-size:0.7rem;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.2rem; }
+    .climate-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem; }
+    .cg-item { display:flex;flex-direction:column;gap:0.2rem; }
+    .cg-lbl { font-size:0.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px; }
+    .cg-val { font-size:0.95rem;font-weight:500;color:var(--text); }
+    .detail-desc { font-size:0.87rem;color:var(--muted2);line-height:1.75; }
+    .back-btn {
+      display:inline-flex;align-items:center;gap:0.4rem;
+      background:rgba(255,255,255,0.05);border:1px solid var(--border);
+      color:var(--muted2);font-family:'Outfit',sans-serif;font-size:0.8rem;
+      padding:0.4rem 0.9rem;border-radius:6px;cursor:pointer;
+      transition:all 0.2s;margin-bottom:1rem;
+    }
+    .back-btn:hover { color:var(--text);background:rgba(255,255,255,0.09);border-color:var(--border2); }
+
+    /* Mini forecast chart in detail */
+    .mini-temp-chart { height:160px;position:relative;margin-top:0.5rem; }
+
+    /* ===== CHARTS PAGE ===== */
+    .charts-page { max-width:1400px;margin:0 auto;padding:0 5rem 5rem; }
+    .chart-tabs { display:flex;gap:0.5rem;margin-bottom:1.5rem;flex-wrap:wrap; }
+    .ctab {
+      padding:0.5rem 1.1rem;border-radius:8px;font-size:0.8rem;font-weight:600;
+      cursor:pointer;border:1px solid var(--border);background:transparent;
+      color:var(--muted2);font-family:'Outfit',sans-serif;transition:all 0.2s;
+    }
+    .ctab:hover { color:var(--text);border-color:var(--border2); }
+    .ctab.active { background:rgba(255,107,53,0.1);border-color:rgba(255,107,53,0.4);color:var(--ember); }
+    .chart-panel { display:none; }
+    .chart-panel.active { display:block;animation:fadeUp 0.35s ease; }
+    .chart-box {
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:16px;padding:2rem;margin-bottom:1.25rem;
+      transition:border-color 0.2s;
+    }
+    .chart-box:hover { border-color:var(--border2); }
+    .chart-box-header { display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem; }
+    .chart-box h3 {
+      font-family:'Syne',sans-serif;font-weight:700;font-size:0.95rem;
+      letter-spacing:-0.3px;color:var(--text);
+    }
+    .chart-box p { font-size:0.78rem;color:var(--muted);margin-top:0.25rem; }
+    .chart-live-tag {
+      font-family:'Syne Mono',monospace;font-size:0.62rem;letter-spacing:1.5px;
+      color:var(--jade);background:rgba(52,211,153,0.08);
+      border:1px solid rgba(52,211,153,0.2);padding:0.2rem 0.6rem;border-radius:20px;
+      white-space:nowrap;
+    }
+    .chart-live-tag.static { color:var(--muted);background:rgba(255,255,255,0.04);border-color:var(--border); }
+    .chart-wrap { position:relative;height:340px; }
+    .chart-grid2 { display:grid;grid-template-columns:1fr 1fr;gap:1.25rem; }
+
+    /* ===== PLANNER ===== */
+    .planner-page { max-width:900px;margin:0 auto;padding:0 5rem 5rem; }
+    .planner-notice {
+      display:flex;gap:0.75rem;padding:1rem 1.25rem;
+      background:rgba(129,140,248,0.05);border:1px solid rgba(129,140,248,0.18);
+      border-radius:10px;margin-bottom:2rem;font-size:0.85rem;color:var(--muted2);line-height:1.6;
+    }
+    .planner-notice strong { color:var(--storm); }
+    .pref-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:0.75rem;margin-bottom:1.5rem; }
+    .pref-chip {
+      background:var(--surface);border:1px solid var(--border);border-radius:10px;
+      padding:0.85rem 1rem;cursor:pointer;transition:all 0.2s;font-size:0.87rem;
+      display:flex;align-items:center;gap:0.6rem;
+    }
+    .pref-chip:hover { border-color:rgba(255,107,53,0.3);background:rgba(255,107,53,0.03); }
+    .pref-chip.checked { border-color:var(--ember);background:rgba(255,107,53,0.07);color:var(--ember); }
+    .chip-chk {
+      width:18px;height:18px;border:1.5px solid var(--border2);border-radius:5px;
+      display:flex;align-items:center;justify-content:center;font-size:0.7rem;
+      transition:all 0.2s;flex-shrink:0;margin-left:auto;
+    }
+    .pref-chip.checked .chip-chk { background:var(--ember);border-color:var(--ember);color:#0a0a0f; }
+    .planner-actions { display:flex;gap:0.75rem;margin-bottom:2.5rem; }
+    #planner-result { display:none; }
+    .result-heading {
+      font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;
+      letter-spacing:-1px;color:var(--text);margin-bottom:1.25rem;
+    }
+    .res-card {
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:12px;margin-bottom:0.75rem;overflow:hidden;transition:border-color 0.2s;
+    }
+    .res-card:hover { border-color:rgba(255,107,53,0.25); }
+    .res-header {
+      padding:1.1rem 1.35rem;display:flex;justify-content:space-between;
+      align-items:center;cursor:pointer;
+    }
+    .res-city-name { font-weight:600;font-size:1rem;font-family:'Syne',sans-serif;letter-spacing:-0.3px; }
+    .res-province { font-size:0.74rem;color:var(--muted);font-weight:400;margin-left:0.35rem; }
+    .res-traits { font-size:0.72rem;color:var(--muted);margin-top:0.15rem; }
+    .res-right { display:flex;align-items:center;gap:0.85rem; }
+    .res-bar-track { width:100px;height:4px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden; }
+    .res-bar { height:100%;border-radius:2px;transition:width 0.5s; }
+    .res-pct { font-family:'Syne Mono',monospace;font-size:0.85rem;font-weight:700;min-width:36px;text-align:right; }
+    .pct-hi { color:var(--jade); }
+    .pct-mid { color:var(--gold); }
+    .pct-lo { color:var(--muted2); }
+    .res-toggle { color:var(--muted);font-size:0.75rem;transition:transform 0.2s; }
+    .res-toggle.open { transform:rotate(90deg); }
+    .res-body { display:none;padding:0 1.35rem 1.35rem;border-top:1px solid var(--border);padding-top:1rem;animation:fadeUp 0.25s ease; }
+    .res-body.open { display:block; }
+    .res-badges { display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:1rem; }
+    .res-badge { background:rgba(255,107,53,0.08);border:1px solid rgba(255,107,53,0.2);border-radius:20px;padding:0.2rem 0.65rem;font-size:0.72rem;color:var(--ember2); }
+
+    /* ===== SCROLL TO TOP ===== */
+    #scroll-top {
+      position:fixed;bottom:2rem;right:2rem;z-index:600;
+      width:42px;height:42px;border-radius:50%;
+      background:rgba(255,107,53,0.15);border:1px solid rgba(255,107,53,0.3);
+      color:var(--ember);font-size:1.1rem;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+      opacity:0;transform:translateY(10px);transition:all 0.3s;
+      backdrop-filter:blur(8px);
+    }
+    #scroll-top.visible { opacity:1;transform:translateY(0); }
+    #scroll-top:hover { background:rgba(255,107,53,0.25);transform:translateY(-2px); }
+
+    /* ===== ANIMATIONS ===== */
+    @keyframes breathe { 0%,100% { opacity:1; } 50% { opacity:0.35; } }
+    @keyframes fadeUp { from { opacity:0;transform:translateY(18px); } to { opacity:1;transform:translateY(0); } }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,107,53,0.3); } 50% { box-shadow:0 0 0 8px rgba(255,107,53,0); } }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width:1024px) {
+      .hero { grid-template-columns:1fr; }
+      .hero-left { padding:3rem 2.5rem 2rem; }
+      .hero-right { padding:0 2.5rem 3rem;justify-content:flex-start; }
+      .hero-weather-card { max-width:100%; }
+      .cards-grid,.cities-controls { padding-left:2.5rem;padding-right:2.5rem; }
+      .sec-header,.charts-page,.planner-page { padding-left:2.5rem;padding-right:2.5rem; }
+      .detail-header,.detail-stats-row { padding-left:2.5rem;padding-right:2.5rem; }
+      .detail-content { padding-left:2.5rem;padding-right:2.5rem;grid-template-columns:1fr; }
+      .chart-grid2 { grid-template-columns:1fr; }
+    }
+    @media (max-width:768px) {
+      nav { padding:0 1.25rem; }
+      .hamburger { display:flex; }
+      .nav-links {
+        display:none;position:fixed;top:64px;left:0;right:0;
+        background:rgba(8,8,16,0.98);backdrop-filter:blur(28px);
+        flex-direction:column;padding:2rem 1.25rem;gap:0.25rem;z-index:499;
+        border-bottom:1px solid var(--border);
+      }
+      .nav-links.open { display:flex;animation:fadeIn 0.2s ease; }
+      .nav-links a { font-size:1rem;padding:0.75rem 1rem; }
+      #nav-time { display:none; }
+      .hero-left { padding:2.5rem 1.25rem 1.5rem; }
+      .hero-right { padding:0 1.25rem 2.5rem; }
+      .sec-header,.charts-page,.planner-page { padding-left:1.25rem;padding-right:1.25rem; }
+      .cards-grid { padding:0 1.25rem 3rem;grid-template-columns:1fr; }
+      .cities-controls { padding:0 1.25rem 1.25rem; }
+      .detail-header,.detail-stats-row { padding-left:1.25rem;padding-right:1.25rem; }
+      .detail-content { padding:0 1.25rem 3rem; }
+      .detail-city-name { font-size:3rem;letter-spacing:-2px; }
+      .dt-main-temp { font-size:5rem; }
+      .detail-top { grid-template-columns:1fr; }
+      .forecast-row { grid-template-columns:repeat(4,1fr); }
+      .hero-stats { gap:1.5rem; }
+      #api-banner { padding:0.7rem 1.25rem; }
+      .chart-wrap { height:260px; }
+    }
+
+    /* ===== TOOLTIP ===== */
+    .tooltip-wrap { position:relative;display:inline-block; }
+    .tooltip-wrap:hover .tooltip-box { opacity:1;transform:translateY(0); }
+    .tooltip-box {
+      position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(4px);
+      background:var(--surface3);border:1px solid var(--border2);border-radius:6px;
+      padding:0.35rem 0.7rem;font-size:0.72rem;color:var(--muted2);white-space:nowrap;
+      pointer-events:none;opacity:0;transition:all 0.2s;z-index:100;
+    }
+    .tooltip-box::after {
+      content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+      border:5px solid transparent;border-top-color:var(--surface3);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ANIMATED BG ORBS -->
+<div class="bg-orbs">
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+  <div class="bg-orb bg-orb-3"></div>
+</div>
+
+<!-- SCROLL TO TOP -->
+<button id="scroll-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Back to top">↑</button>
+
+<!-- API KEY BANNER -->
+<div id="api-banner">
+  <span class="apib-icon">🔑</span>
+  <span class="apib-label"><strong>WeatherAPI.com</strong> — enter your free key for live data</span>
+  <input class="apib-input" id="api-key-input" type="text" placeholder="Paste free API key (weatherapi.com/my)" spellcheck="false" autocomplete="off"
+    onkeydown="if(event.key==='Enter')saveAndFetch()"/>
+  <button class="apib-btn" onclick="saveAndFetch()"><span>Connect Live →</span></button>
+  <a class="apib-link" href="https://www.weatherapi.com/signup.aspx" target="_blank" rel="noopener">Get free key ↗</a>
+  <span class="apib-status" id="api-status" style="display:none"></span>
+  <span class="last-updated" id="last-updated" style="display:none"></span>
+  <button class="apib-dismiss" onclick="dismissBanner()" title="Dismiss">✕</button>
+</div>
+
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="nav-logo" onclick="showSection('home',null)">
+    <div class="logo-dot"></div>
+    PAK<span>WEATHER</span>
+    <span class="logo-tagline">Pakistan Weather Intelligence</span>
+  </div>
+  <button class="hamburger" onclick="toggleMenu()" id="hamburger">
+    <span></span><span></span><span></span>
+  </button>
+  <ul class="nav-links" id="nav-links">
+    <li><a class="active" onclick="showSection('home',this)">Overview</a></li>
+    <li><a onclick="showSection('cities',this)">Cities</a></li>
+    <li><a onclick="showSection('data',this)">Climate Data</a></li>
+    <li><a onclick="showSection('planner',this)">Season Planner</a></li>
+  </ul>
+  <div class="nav-right">
+    <span id="nav-time"></span>
+    <div class="live-badge">LIVE</div>
+  </div>
+</nav>
+
+<!-- ===== HOME ===== -->
+<section id="sec-home" class="active">
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-grid-lines">
+      <svg preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="diag" width="80" height="80" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+            <line x1="0" y1="0" x2="0" y2="80" stroke="rgba(255,107,53,0.04)" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#diag)"/>
+      </svg>
+    </div>
+    <div class="particles" id="particles"></div>
+
+    <div class="hero-left">
+      <div class="hero-eyebrow">
+        <div class="eyebrow-line"></div>
+        <div class="eyebrow-text">Real-Time Pakistan Weather Intelligence</div>
+      </div>
+      <h1>PAKISTAN<br><em>WEATHER</em><br>MONITOR</h1>
+      <p class="hero-desc">
+        Live temperature, humidity, forecasts & climate analytics across all major cities — from the scorching plains of Sindh to the icy peaks of Gilgit-Baltistan.
+      </p>
+      <div class="hero-stats">
+        <div>
+          <div class="h-stat-num" id="stat-cities">33</div>
+          <div class="h-stat-lbl">Cities Tracked</div>
+        </div>
+        <div>
+          <div class="h-stat-num"><span id="stat-hottest">48</span><span class="unit">°C</span></div>
+          <div class="h-stat-lbl">Peak Summer</div>
+        </div>
+        <div>
+          <div class="h-stat-num">−20<span class="unit">°C</span></div>
+          <div class="h-stat-lbl">Winter Low (GB)</div>
+        </div>
+      </div>
+      <div class="hero-btns">
+        <button class="btn-main btn-fire" onclick="showSection('cities',document.querySelectorAll('.nav-links a')[1])">
+          <span>Explore Cities →</span>
+        </button>
+        <button class="btn-main btn-ghost" onclick="showSection('data',document.querySelectorAll('.nav-links a')[2])">
+          Climate Data
+        </button>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="hero-weather-card" id="hero-wc"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== CITIES ===== -->
+<section id="sec-cities">
+  <div class="page-section">
+    <div class="sec-header">
+      <div class="sec-tag">Weather Monitor</div>
+      <h2>Major Cities</h2>
+      <p>Real-time conditions across Pakistan's key cities and regions.</p>
+    </div>
+    <div class="cities-controls">
+      <input class="city-search" id="city-search" type="text" placeholder="🔍  Search cities…" oninput="filterCities()" />
+      <div class="filter-btns">
+        <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+        <button class="filter-btn" onclick="setFilter('hot',this)">🔥 Hot</button>
+        <button class="filter-btn" onclick="setFilter('mild',this)">🌤 Mild</button>
+        <button class="filter-btn" onclick="setFilter('cold',this)">❄️ Cold</button>
+        <button class="filter-btn" onclick="setFilter('rain',this)">🌧 Rain</button>
+      </div>
+      <span class="cities-count" id="cities-count"></span>
+    </div>
+    <div class="cards-grid" id="city-grid"></div>
+  </div>
+</section>
+
+<!-- ===== DETAIL ===== -->
+<section id="sec-detail">
+  <div class="detail-wrap" id="detail-wrap"></div>
+</section>
+
+<!-- ===== CLIMATE DATA ===== -->
+<section id="sec-data">
+  <div class="page-section">
+    <div class="sec-header">
+      <div class="sec-tag">Analytics</div>
+      <h2>Climate Data</h2>
+      <p>Historical trends, real-time snapshots, and rainfall analytics for Pakistan.</p>
+    </div>
+    <div class="charts-page">
+      <div class="chart-tabs">
+        <button class="ctab active" onclick="switchTab('temp',this)">🌡 Temperature</button>
+        <button class="ctab" onclick="switchTab('rain',this)">🌧 Rainfall</button>
+        <button class="ctab" onclick="switchTab('humid',this)">💧 Humidity</button>
+        <button class="ctab" onclick="switchTab('live',this)">⚡ Live Snapshot</button>
+        <button class="ctab" onclick="switchTab('extreme',this)">🔺 Extremes</button>
+      </div>
+
+      <div id="panel-temp" class="chart-panel active">
+        <div class="chart-box">
+          <div class="chart-box-header">
+            <div><h3>Avg Monthly Temperature (°C)</h3><p>Karachi · Lahore · Islamabad · Quetta · Peshawar · Multan</p></div>
+            <span class="chart-live-tag static">HISTORICAL</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-temp"></canvas></div>
+        </div>
+      </div>
+
+      <div id="panel-rain" class="chart-panel">
+        <div class="chart-box">
+          <div class="chart-box-header">
+            <div><h3>Avg Monthly Rainfall (mm)</h3><p>Major cities across all provinces</p></div>
+            <span class="chart-live-tag static">HISTORICAL</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-rain"></canvas></div>
+        </div>
+      </div>
+
+      <div id="panel-humid" class="chart-panel">
+        <div class="chart-box">
+          <div class="chart-box-header">
+            <div><h3>Avg Monthly Humidity (%)</h3><p>Coastal vs Inland cities comparison</p></div>
+            <span class="chart-live-tag static">HISTORICAL</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-humid"></canvas></div>
+        </div>
+      </div>
+
+      <div id="panel-live" class="chart-panel">
+        <div class="chart-grid2">
+          <div class="chart-box">
+            <div class="chart-box-header">
+              <div><h3>Current Temperatures</h3><p>Live reading — all cities</p></div>
+              <span class="chart-live-tag" id="live-temp-badge">LIVE</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-live-temp"></canvas></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-box-header">
+              <div><h3>Current Humidity</h3><p>Live reading — all cities</p></div>
+              <span class="chart-live-tag" id="live-humid-badge">LIVE</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-live-humid"></canvas></div>
+          </div>
+        </div>
+        <div class="chart-box" style="margin-top:0">
+          <div class="chart-box-header">
+            <div><h3>Wind Speeds</h3><p>km/h — all tracked cities</p></div>
+            <span class="chart-live-tag" id="live-wind-badge">LIVE</span>
+          </div>
+          <div class="chart-wrap" style="height:280px"><canvas id="chart-live-wind"></canvas></div>
+        </div>
+      </div>
+
+      <div id="panel-extreme" class="chart-panel">
+        <div class="chart-box">
+          <div class="chart-box-header">
+            <div><h3>Recorded Temperature Extremes (°C)</h3><p>All-time record highs and lows by city</p></div>
+            <span class="chart-live-tag static">HISTORICAL</span>
+          </div>
+          <div class="chart-wrap" style="height:380px"><canvas id="chart-extreme"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SEASON PLANNER ===== -->
+<section id="sec-planner">
+  <div class="page-section">
+    <div class="sec-header">
+      <div class="sec-tag">Trip Planning</div>
+      <h2>Season Planner</h2>
+      <p>Select your climate preferences to find the best Pakistani city and season for your trip.</p>
+    </div>
+    <div class="planner-page">
+      <div class="planner-notice">
+        <span>💡</span>
+        <span><strong>How it works:</strong> Select your preferred climate traits below — warm, cold, dry, monsoon, coastal, alpine, etc. — and the planner will rank all Pakistan cities by compatibility with your preferences.</span>
+      </div>
+      <div class="pref-grid" id="pref-grid"></div>
+      <div class="planner-actions">
+        <button class="btn-main btn-fire" onclick="runPlanner()"><span>Find Best Match →</span></button>
+        <button class="btn-main btn-ghost" onclick="clearPrefs()">Reset</button>
+      </div>
+      <div id="planner-result"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+// ===================== DATA =====================
+const CITIES = [
+  {id:'karachi',name:'Karachi',province:'Sindh',icon:'🌅',temp:33,hi:36,lo:28,condition:'Hazy & Humid',humidity:78,wind:18,uv:9,visibility:8,pressure:1010,feels:38,tag:'HOT',tagClass:'tag-hot',desc:"Pakistan's largest city and economic capital sits on the Arabian Sea coast. Summers are brutally hot and humid; winters are mild and pleasant. The monsoon delivers heavy rains in July–August, often flooding low-lying areas.",alerts:[{icon:'🌊',title:'COASTAL HUMIDITY ADVISORY',text:'Relative humidity above 78%. Heat index significantly higher than actual temperature. Stay hydrated and avoid outdoor exposure 11am–4pm.'},{icon:'🌬',title:'SEA BREEZE ADVISORY',text:'Gusty winds from the Arabian Sea expected this evening.'}],climate:['hot','humid','coastal','mild'],forecast:[{day:'MON',icon:'☀️',hi:36,lo:28},{day:'TUE',icon:'🌤',hi:35,lo:27},{day:'WED',icon:'🌫',hi:34,lo:27},{day:'THU',icon:'⛅',hi:33,lo:26},{day:'FRI',icon:'🌧',hi:31,lo:25},{day:'SAT',icon:'🌩',hi:30,lo:24},{day:'SUN',icon:'☀️',hi:34,lo:26}],details:[{label:'Season Now',val:'Pre-Monsoon'},{label:'Rainfall (June)',val:'13 mm'},{label:'Avg Annual Rain',val:'196 mm'},{label:'Hottest Month',val:'June (avg 34°C)'},{label:'Coolest Month',val:'January (avg 19°C)'},{label:'Monsoon Window',val:'Jul – Aug'}]},
+  {id:'hyderabad',name:'Hyderabad',province:'Sindh',icon:'🌾',temp:41,hi:46,lo:32,condition:'Extremely Hot & Dry',humidity:22,wind:24,uv:10,visibility:10,pressure:1002,feels:46,tag:'HOT',tagClass:'tag-hot',desc:"One of Pakistan's hottest cities, Hyderabad lies 160 km northeast of Karachi on the Indus River. The city is famous for its fierce summer heat — temperatures regularly touch 48–50°C in May and June.",alerts:[{icon:'🌡',title:'EXTREME HEAT EMERGENCY',text:'Temperature has reached 46°C. Heatstroke risk critical. All outdoor activities suspended.'},{icon:'💨',title:'HOT WIND (LOO) WARNING',text:'Scorching Loo winds at 24 km/h. Exposed skin may experience burns.'}],climate:['hot','dry','arid'],forecast:[{day:'MON',icon:'☀️',hi:46,lo:32},{day:'TUE',icon:'☀️',hi:47,lo:33},{day:'WED',icon:'☀️',hi:45,lo:31},{day:'THU',icon:'☀️',hi:44,lo:31},{day:'FRI',icon:'⛅',hi:41,lo:29},{day:'SAT',icon:'🌤',hi:42,lo:30},{day:'SUN',icon:'☀️',hi:44,lo:31}],details:[{label:'Season Now',val:'Peak Summer'},{label:'Record High',val:'50°C (May)'},{label:'Avg Annual Rain',val:'168 mm'},{label:'Hottest Month',val:'May (avg 41°C)'},{label:'Coolest Month',val:'January (avg 18°C)'},{label:'Monsoon Window',val:'Jul – Aug'}]},
+  {id:'nawabshah',name:'Nawabshah',province:'Sindh',icon:'🌾',temp:40,hi:45,lo:28,condition:'Extremely Hot',humidity:18,wind:18,uv:10,visibility:10,pressure:1001,feels:44,tag:'HOT',tagClass:'tag-hot',desc:"Officially renamed Shaheed Benazirabad, Nawabshah holds a world record — it logged 50.2°C in May 2018, the highest reliably recorded temperature ever for April or May on Earth.",alerts:[{icon:'🌡',title:'EXTREME HEAT ALERT',text:'Temperature reaching 45°C. All schools closed. Heat emergency declared.'}],climate:['hot','dry','arid'],forecast:[{day:'MON',icon:'☀️',hi:45,lo:28},{day:'TUE',icon:'☀️',hi:46,lo:29},{day:'WED',icon:'☀️',hi:44,lo:28},{day:'THU',icon:'☀️',hi:45,lo:29},{day:'FRI',icon:'🌤',hi:42,lo:27},{day:'SAT',icon:'☀️',hi:43,lo:28},{day:'SUN',icon:'☀️',hi:45,lo:28}],details:[{label:'Season Now',val:'Pre-Peak Summer'},{label:'Record High',val:'50.2°C (May 2018)'},{label:'Avg Annual Rain',val:'98 mm'},{label:'Historical Note',val:'Global hottest May record'}]},
+  {id:'sukkur',name:'Sukkur',province:'Sindh',icon:'🌊',temp:39,hi:44,lo:28,condition:'Scorching Hot',humidity:25,wind:19,uv:10,visibility:9,pressure:1001,feels:43,tag:'HOT',tagClass:'tag-hot',desc:"Sukkur sits on the Indus River and is home to the historic Sukkur Barrage, one of the world's largest irrigation barrages. Summers are brutally hot.",alerts:[{icon:'🌡',title:'EXTREME HEAT WARNING',text:'Temperature reaching 44°C. All outdoor labor suspended 12pm–4pm.'}],climate:['hot','dry','arid'],forecast:[{day:'MON',icon:'☀️',hi:44,lo:28},{day:'TUE',icon:'☀️',hi:45,lo:29},{day:'WED',icon:'☀️',hi:43,lo:28},{day:'THU',icon:'☀️',hi:44,lo:28},{day:'FRI',icon:'🌤',hi:41,lo:27},{day:'SAT',icon:'☀️',hi:42,lo:27},{day:'SUN',icon:'☀️',hi:44,lo:28}],details:[{label:'Season Now',val:'Peak Summer'},{label:'Record High',val:'51°C'},{label:'Avg Annual Rain',val:'110 mm'},{label:'Famous For',val:'Sukkur Barrage'}]},
+  {id:'jacobabad',name:'Jacobabad',province:'Sindh',icon:'🌡',temp:42,hi:47,lo:30,condition:'Extreme Heat',humidity:14,wind:21,uv:11,visibility:8,pressure:1000,feels:48,tag:'HOT',tagClass:'tag-hot',desc:"Jacobabad is considered one of the hottest cities on Earth, regularly recording temperatures above 50°C in June. Wet-bulb temperatures occasionally exceed safe human limits.",alerts:[{icon:'🌡',title:'EXTREME HEAT EMERGENCY',text:'Temperature at 47°C with heat index near 50°C. Wet-bulb temperature approaching dangerous limits.'}],climate:['hot','dry','arid'],forecast:[{day:'MON',icon:'☀️',hi:47,lo:30},{day:'TUE',icon:'☀️',hi:48,lo:31},{day:'WED',icon:'☀️',hi:46,lo:30},{day:'THU',icon:'☀️',hi:47,lo:30},{day:'FRI',icon:'☀️',hi:48,lo:31},{day:'SAT',icon:'☀️',hi:49,lo:32},{day:'SUN',icon:'☀️',hi:47,lo:31}],details:[{label:'Record High',val:'52°C (Global Top 10)'},{label:'Avg Annual Rain',val:'78 mm'},{label:'Climate Rank',val:'One of hottest cities on Earth'}]},
+  {id:'larkana',name:'Larkana',province:'Sindh',icon:'🏛',temp:38,hi:43,lo:27,condition:'Hot & Dusty',humidity:22,wind:16,uv:10,visibility:9,pressure:1002,feels:42,tag:'HOT',tagClass:'tag-hot',desc:"Birthplace of the Bhutto political dynasty and nearest city to Mohenjo-daro — one of the world's oldest urban civilizations.",alerts:[],climate:['hot','dry','arid'],forecast:[{day:'MON',icon:'☀️',hi:43,lo:27},{day:'TUE',icon:'☀️',hi:44,lo:28},{day:'WED',icon:'☀️',hi:42,lo:26},{day:'THU',icon:'☀️',hi:43,lo:27},{day:'FRI',icon:'🌤',hi:40,lo:26},{day:'SAT',icon:'☀️',hi:41,lo:26},{day:'SUN',icon:'☀️',hi:43,lo:27}],details:[{label:'Historic Site',val:'Mohenjo-daro nearby'},{label:'Monsoon Window',val:'Jul – Aug'}]},
+  {id:'lahore',name:'Lahore',province:'Punjab',icon:'🏙',temp:38,hi:43,lo:31,condition:'Scorching Heat',humidity:40,wind:12,uv:10,visibility:6,pressure:998,feels:45,tag:'HOT',tagClass:'tag-hot',desc:"The cultural heart of Pakistan and capital of Punjab. Lahore endures brutal summers — up to 48°C in May/June — followed by dense monsoon downpours July through September.",alerts:[{icon:'🌡',title:'EXTREME HEAT WARNING',text:'Temperature expected to reach 43°C today. High risk of heat stroke for elderly and children.'},{icon:'💨',title:'DUST STORM WATCH',text:'Strong westerly winds may trigger local dust storms in the late afternoon.'}],climate:['hot','dry','continental','monsoon'],forecast:[{day:'MON',icon:'☀️',hi:43,lo:31},{day:'TUE',icon:'☀️',hi:44,lo:32},{day:'WED',icon:'🌤',hi:41,lo:30},{day:'THU',icon:'⛅',hi:39,lo:29},{day:'FRI',icon:'🌩',hi:35,lo:27},{day:'SAT',icon:'🌧',hi:33,lo:26},{day:'SUN',icon:'🌤',hi:37,lo:28}],details:[{label:'Season Now',val:'Summer'},{label:'Rainfall (July)',val:'77 mm'},{label:'Avg Annual Rain',val:'620 mm'},{label:'Hottest Month',val:'May/Jun (avg 40°C)'},{label:'Coolest Month',val:'January (avg 12°C)'},{label:'Monsoon Window',val:'Jul – Sep'}]},
+  {id:'islamabad',name:'Islamabad',province:'Federal Capital',icon:'🏛',temp:30,hi:34,lo:22,condition:'Partly Cloudy',humidity:55,wind:14,uv:7,visibility:12,pressure:989,feels:33,tag:'MILD',tagClass:'tag-mild',desc:"Pakistan's planned capital, nestled among the Margalla Hills. Islamabad enjoys a greener, more moderate climate — cooler summers, heavy monsoon rains, and mild winters.",alerts:[{icon:'🌧',title:'MONSOON APPROACH',text:'A monsoon system expected within 72 hours. Urban flooding risk in low sectors.'}],climate:['mild','humid','monsoon','green'],forecast:[{day:'MON',icon:'⛅',hi:34,lo:22},{day:'TUE',icon:'🌤',hi:33,lo:21},{day:'WED',icon:'🌧',hi:28,lo:20},{day:'THU',icon:'⛈',hi:26,lo:19},{day:'FRI',icon:'🌧',hi:27,lo:19},{day:'SAT',icon:'⛅',hi:30,lo:20},{day:'SUN',icon:'☀️',hi:32,lo:21}],details:[{label:'Season Now',val:'Early Monsoon'},{label:'Rainfall (July)',val:'238 mm'},{label:'Avg Annual Rain',val:'1,200 mm'},{label:'Monsoon Window',val:'Jul – Sep'}]},
+  {id:'rawalpindi',name:'Rawalpindi',province:'Punjab',icon:'🏗',temp:31,hi:35,lo:23,condition:'Hazy & Warm',humidity:52,wind:13,uv:7,visibility:10,pressure:990,feels:34,tag:'HOT',tagClass:'tag-hot',desc:"Twin city to Islamabad, Rawalpindi is a historic garrison city with dense urban character. It shares the Margalla Hills backdrop but runs slightly hotter and dustier.",alerts:[{icon:'🌧',title:'PRE-MONSOON SHOWERS',text:'Scattered thundershowers expected. Nullah Lai overflow risk if rainfall exceeds 30mm/hr.'},{icon:'🌫',title:'HAZE ADVISORY',text:'AQI at Unhealthy (156). Sensitive groups should limit outdoor exposure.'}],climate:['hot','humid','monsoon','continental'],forecast:[{day:'MON',icon:'⛅',hi:35,lo:23},{day:'TUE',icon:'🌤',hi:34,lo:22},{day:'WED',icon:'🌦',hi:29,lo:21},{day:'THU',icon:'⛈',hi:27,lo:20},{day:'FRI',icon:'🌧',hi:28,lo:20},{day:'SAT',icon:'⛅',hi:31,lo:21},{day:'SUN',icon:'☀️',hi:33,lo:22}],details:[{label:'Season Now',val:'Early Monsoon'},{label:'Rainfall (July)',val:'220 mm'},{label:'Nullah Lai Risk',val:'Jul – Aug (flood risk)'}]},
+  {id:'peshawar',name:'Peshawar',province:'Khyber Pakhtunkhwa',icon:'🏔',temp:37,hi:41,lo:27,condition:'Dry & Scorching',humidity:26,wind:21,uv:9,visibility:9,pressure:987,feels:40,tag:'HOT',tagClass:'tag-hot',desc:"Ancient capital of KPK and gateway to the Khyber Pass. Peshawar has a semi-arid climate with scorching summers, cold winters, and very low rainfall. Fierce Loo winds blow in summer.",alerts:[{icon:'💨',title:'DUST STORM & LOO WIND WARNING',text:'Hot Loo winds at 21 km/h with gusts up to 45 km/h. Visibility below 1km.'},{icon:'🌡',title:'HEAT ALERT — KPK',text:'Heatwave protocol activated. Emergency cooling points open.'}],climate:['hot','dry','arid','continental'],forecast:[{day:'MON',icon:'☀️',hi:41,lo:27},{day:'TUE',icon:'☀️',hi:42,lo:28},{day:'WED',icon:'🌤',hi:40,lo:26},{day:'THU',icon:'☀️',hi:41,lo:27},{day:'FRI',icon:'⛅',hi:38,lo:25},{day:'SAT',icon:'🌦',hi:35,lo:24},{day:'SUN',icon:'⛅',hi:38,lo:25}],details:[{label:'Season Now',val:'Peak Summer'},{label:'Avg Annual Rain',val:'380 mm'},{label:'Loo Wind Season',val:'May – Jul'}]},
+  {id:'quetta',name:'Quetta',province:'Balochistan',icon:'🏔',temp:18,hi:22,lo:8,condition:'Clear & Cool',humidity:35,wind:16,uv:6,visibility:14,pressure:864,feels:15,tag:'MILD',tagClass:'tag-mild',desc:"The capital of Balochistan, dubbed the 'Little Paris of Asia', sits at 1,680 m above sea level. Quetta enjoys four distinct seasons — mild summers, cold winters with occasional snowfall.",alerts:[{icon:'❄️',title:'COLD NIGHT ADVISORY',text:'Temperatures expected to drop near freezing after midnight.'}],climate:['cool','dry','highland','cold'],forecast:[{day:'MON',icon:'☀️',hi:22,lo:8},{day:'TUE',icon:'🌤',hi:21,lo:7},{day:'WED',icon:'⛅',hi:19,lo:6},{day:'THU',icon:'🌦',hi:15,lo:5},{day:'FRI',icon:'⛅',hi:17,lo:6},{day:'SAT',icon:'☀️',hi:20,lo:7},{day:'SUN',icon:'☀️',hi:22,lo:8}],details:[{label:'Elevation',val:'1,680 m ASL'},{label:'Avg Annual Rain',val:'207 mm'},{label:'Snow Season',val:'Dec – Feb'}]},
+  {id:'multan',name:'Multan',province:'Punjab',icon:'🕌',temp:34,hi:39,lo:24,condition:'Hot & Dusty',humidity:30,wind:14,uv:9,visibility:8,pressure:1002,feels:38,tag:'HOT',tagClass:'tag-hot',desc:"The 'City of Saints' and one of the oldest cities in the world. Multan is celebrated for Sufi shrines, mangoes, and relentless summer heat — temperatures regularly exceed 45°C in June.",alerts:[{icon:'🌡',title:'HEAT ADVISORY',text:'Temperature approaching 39°C. Avoid outdoor activity 12pm–4pm.'}],climate:['hot','dry','continental','arid'],forecast:[{day:'MON',icon:'☀️',hi:39,lo:24},{day:'TUE',icon:'☀️',hi:40,lo:25},{day:'WED',icon:'🌤',hi:38,lo:23},{day:'THU',icon:'☀️',hi:39,lo:24},{day:'FRI',icon:'🌤',hi:37,lo:23},{day:'SAT',icon:'☀️',hi:38,lo:24},{day:'SUN',icon:'☀️',hi:40,lo:25}],details:[{label:'Record High',val:'48°C'},{label:'Famous For',val:'Mangoes & Sufi shrines'}]},
+  {id:'faisalabad',name:'Faisalabad',province:'Punjab',icon:'🏭',temp:32,hi:37,lo:22,condition:'Warm & Hazy',humidity:45,wind:11,uv:8,visibility:7,pressure:1000,feels:35,tag:'HOT',tagClass:'tag-hot',desc:"Pakistan's third-largest city and textile capital. Dense urban development and year-round factory output make smog a persistent concern. Summers are long and hot.",alerts:[{icon:'🌫',title:'SMOG ADVISORY',text:'AQI at 180+. Residents with respiratory conditions should limit outdoor activity.'}],climate:['hot','humid','continental','monsoon'],forecast:[{day:'MON',icon:'🌤',hi:37,lo:22},{day:'TUE',icon:'☀️',hi:38,lo:23},{day:'WED',icon:'🌤',hi:36,lo:21},{day:'THU',icon:'⛅',hi:34,lo:20},{day:'FRI',icon:'🌦',hi:30,lo:19},{day:'SAT',icon:'⛅',hi:32,lo:20},{day:'SUN',icon:'☀️',hi:35,lo:21}],details:[{label:'Avg Annual Rain',val:'408 mm'},{label:'Industry',val:'Textile & Manufacturing'}]},
+  {id:'sialkot',name:'Sialkot',province:'Punjab',icon:'⚽',temp:28,hi:33,lo:18,condition:'Partly Cloudy',humidity:52,wind:10,uv:7,visibility:9,pressure:1002,feels:30,tag:'MILD',tagClass:'tag-mild',desc:"Famous for producing ~70% of the world's hand-stitched footballs and premium surgical instruments. A city of extraordinary enterprise near the Indian border.",alerts:[],climate:['mild','humid','monsoon','continental'],forecast:[{day:'MON',icon:'⛅',hi:33,lo:18},{day:'TUE',icon:'🌤',hi:32,lo:17},{day:'WED',icon:'☀️',hi:31,lo:17},{day:'THU',icon:'🌤',hi:30,lo:16},{day:'FRI',icon:'🌦',hi:26,lo:15},{day:'SAT',icon:'⛅',hi:28,lo:16},{day:'SUN',icon:'☀️',hi:30,lo:17}],details:[{label:'Famous For',val:"70% of world's footballs"}]},
+  {id:'gujranwala',name:'Gujranwala',province:'Punjab',icon:'🏘',temp:30,hi:35,lo:20,condition:'Warm & Sunny',humidity:48,wind:12,uv:8,visibility:9,pressure:1001,feels:33,tag:'HOT',tagClass:'tag-hot',desc:"The 'City of Wrestlers', a major industrial and commercial centre of Punjab. Known for ceramics, steel, and electronics alongside intense summer heat.",alerts:[],climate:['hot','humid','continental','monsoon'],forecast:[{day:'MON',icon:'☀️',hi:35,lo:20},{day:'TUE',icon:'☀️',hi:36,lo:21},{day:'WED',icon:'🌤',hi:34,lo:20},{day:'THU',icon:'⛅',hi:31,lo:18},{day:'FRI',icon:'🌦',hi:28,lo:17},{day:'SAT',icon:'⛅',hi:30,lo:18},{day:'SUN',icon:'☀️',hi:33,lo:19}],details:[{label:'Avg Annual Rain',val:'780 mm'}]},
+  {id:'sargodha',name:'Sargodha',province:'Punjab',icon:'🍊',temp:31,hi:36,lo:20,condition:'Sunny & Warm',humidity:43,wind:13,uv:8,visibility:11,pressure:1000,feels:33,tag:'HOT',tagClass:'tag-hot',desc:"The 'City of Eagles', home to Pakistan's premier air force base, equally famous for finest kinnu mandarins. Semi-arid continental climate with scorching summers.",alerts:[],climate:['hot','dry','continental'],forecast:[{day:'MON',icon:'☀️',hi:36,lo:20},{day:'TUE',icon:'☀️',hi:37,lo:21},{day:'WED',icon:'🌤',hi:35,lo:20},{day:'THU',icon:'☀️',hi:36,lo:21},{day:'FRI',icon:'🌤',hi:33,lo:19},{day:'SAT',icon:'⛅',hi:31,lo:18},{day:'SUN',icon:'☀️',hi:34,lo:19}],details:[{label:'Famous For',val:'Kinnu oranges'},{label:'PAF Base',val:'No. 1 Air Superiority Unit'}]},
+  {id:'bahawalpur',name:'Bahawalpur',province:'Punjab',icon:'🏜',temp:36,hi:41,lo:25,condition:'Hot & Arid',humidity:24,wind:17,uv:10,visibility:10,pressure:1000,feels:40,tag:'HOT',tagClass:'tag-hot',desc:"Poised on the edge of the Cholistan Desert — home to the opulent Noor Mahal palace and gateway to ancient Derawar Fort. Summers here are extreme and dry.",alerts:[{icon:'🌡',title:'DESERT HEAT ADVISORY',text:'High pressure over Cholistan Desert driving temperatures above 40°C.'}],climate:['hot','dry','arid','continental'],forecast:[{day:'MON',icon:'☀️',hi:41,lo:25},{day:'TUE',icon:'☀️',hi:42,lo:26},{day:'WED',icon:'☀️',hi:40,lo:24},{day:'THU',icon:'☀️',hi:41,lo:25},{day:'FRI',icon:'🌤',hi:39,lo:24},{day:'SAT',icon:'☀️',hi:40,lo:25},{day:'SUN',icon:'☀️',hi:41,lo:25}],details:[{label:'Record High',val:'50°C'},{label:'Nearby',val:'Cholistan Desert & Derawar Fort'}]},
+  {id:'rahim_yar_khan',name:'Rahim Yar Khan',province:'Punjab',icon:'🌵',temp:37,hi:42,lo:26,condition:'Hot & Dry',humidity:26,wind:15,uv:9,visibility:10,pressure:1001,feels:41,tag:'HOT',tagClass:'tag-hot',desc:"Located in the southernmost tip of Punjab, bordering the Cholistan and Thar deserts. One of Punjab's hottest cities, known for dates, cotton, and Sadiq Public School.",alerts:[],climate:['hot','dry','arid'],forecast:[{day:'MON',icon:'☀️',hi:42,lo:26},{day:'TUE',icon:'☀️',hi:43,lo:27},{day:'WED',icon:'☀️',hi:41,lo:25},{day:'THU',icon:'☀️',hi:42,lo:26},{day:'FRI',icon:'🌤',hi:40,lo:25},{day:'SAT',icon:'☀️',hi:41,lo:25},{day:'SUN',icon:'☀️',hi:42,lo:26}],details:[{label:'Record High',val:'49°C'},{label:'Famous For',val:'Dates & Sadiq Public School'}]},
+  {id:'sahiwal',name:'Sahiwal',province:'Punjab',icon:'🐄',temp:29,hi:34,lo:19,condition:'Warm & Sunny',humidity:48,wind:11,uv:8,visibility:10,pressure:1001,feels:31,tag:'HOT',tagClass:'tag-hot',desc:"Named after the world-renowned Sahiwal cattle breed, this central Punjab city is a quietly important agricultural hub surrounded by wheat and sugarcane fields.",alerts:[],climate:['hot','humid','continental','monsoon'],forecast:[{day:'MON',icon:'☀️',hi:34,lo:19},{day:'TUE',icon:'☀️',hi:35,lo:20},{day:'WED',icon:'🌤',hi:33,lo:18},{day:'THU',icon:'⛅',hi:30,lo:17},{day:'FRI',icon:'🌦',hi:27,lo:16},{day:'SAT',icon:'⛅',hi:29,lo:17},{day:'SUN',icon:'☀️',hi:32,lo:18}],details:[{label:'Famous For',val:'Sahiwal cattle breed'}]},
+  {id:'dera_ghazi_khan',name:'D.G. Khan',province:'Punjab',icon:'🏜',temp:35,hi:40,lo:23,condition:'Hot & Arid',humidity:28,wind:16,uv:9,visibility:10,pressure:1000,feels:38,tag:'HOT',tagClass:'tag-hot',desc:"Located at the foot of the Sulaiman Mountains along the Indus River. Intensely hot southern Punjab city with brutal, prolonged summers.",alerts:[],climate:['hot','dry','arid','continental'],forecast:[{day:'MON',icon:'☀️',hi:40,lo:23},{day:'TUE',icon:'☀️',hi:41,lo:24},{day:'WED',icon:'☀️',hi:39,lo:22},{day:'THU',icon:'☀️',hi:40,lo:23},{day:'FRI',icon:'🌤',hi:38,lo:22},{day:'SAT',icon:'☀️',hi:39,lo:23},{day:'SUN',icon:'☀️',hi:40,lo:23}],details:[{label:'Avg Annual Rain',val:'208 mm'}]},
+  {id:'gwadar',name:'Gwadar',province:'Balochistan',icon:'⚓',temp:28,hi:32,lo:22,condition:'Coastal Breeze',humidity:72,wind:22,uv:8,visibility:12,pressure:1009,feels:31,tag:'MILD',tagClass:'tag-mild',desc:"Pakistan's deep-sea port on the Arabian Sea — crown jewel of CPEC. Gwadar's coastal climate is milder than the Balochistan interior, with warm sea breezes year-round.",alerts:[{icon:'🌊',title:'HIGH SEAS ADVISORY',text:'Strong southwesterly winds and rough seas expected. Fishing vessels advised to stay ashore.'}],climate:['coastal','humid','mild'],forecast:[{day:'MON',icon:'🌤',hi:32,lo:22},{day:'TUE',icon:'☀️',hi:33,lo:23},{day:'WED',icon:'⛅',hi:30,lo:21},{day:'THU',icon:'🌤',hi:31,lo:21},{day:'FRI',icon:'⛅',hi:30,lo:21},{day:'SAT',icon:'☀️',hi:32,lo:22},{day:'SUN',icon:'☀️',hi:33,lo:22}],details:[{label:'Sea Temp',val:'26°C'},{label:'Strategic',val:'CPEC deep-sea port hub'}]},
+  {id:'turbat',name:'Turbat',province:'Balochistan',icon:'🏜',temp:36,hi:41,lo:24,condition:'Hot & Dry',humidity:20,wind:20,uv:10,visibility:11,pressure:1003,feels:40,tag:'HOT',tagClass:'tag-hot',desc:"Turbat holds the national record — 53.7°C in 2010. The Makran coast town experiences brutal heat with virtually no rainfall, a testament to Pakistan's extreme climate.",alerts:[{icon:'🌡',title:'HEAT WATCH',text:'Temperature trending toward 42°C. Scorching desert winds from northwest.'}],climate:['hot','dry','arid'],forecast:[{day:'MON',icon:'☀️',hi:41,lo:24},{day:'TUE',icon:'☀️',hi:42,lo:25},{day:'WED',icon:'☀️',hi:40,lo:23},{day:'THU',icon:'☀️',hi:41,lo:24},{day:'FRI',icon:'🌤',hi:39,lo:23},{day:'SAT',icon:'☀️',hi:40,lo:24},{day:'SUN',icon:'☀️',hi:41,lo:24}],details:[{label:'Record High',val:"53.7°C (May 2010)"},{label:'Distinction',val:"Pakistan's all-time record"}]},
+  {id:'khuzdar',name:'Khuzdar',province:'Balochistan',icon:'⛰',temp:24,hi:29,lo:12,condition:'Clear & Dry',humidity:25,wind:12,uv:7,visibility:16,pressure:886,feels:22,tag:'MILD',tagClass:'tag-mild',desc:"Located in the heart of Balochistan at around 1,850 m altitude. A highland crossroads city known for chromite mining.",alerts:[],climate:['cool','dry','highland'],forecast:[{day:'MON',icon:'☀️',hi:29,lo:12},{day:'TUE',icon:'☀️',hi:30,lo:13},{day:'WED',icon:'🌤',hi:27,lo:11},{day:'THU',icon:'⛅',hi:24,lo:9},{day:'FRI',icon:'🌦',hi:21,lo:8},{day:'SAT',icon:'⛅',hi:25,lo:10},{day:'SUN',icon:'☀️',hi:28,lo:12}],details:[{label:'Elevation',val:'1,850 m ASL'},{label:'Industry',val:'Chromite mining'}]},
+  {id:'zhob',name:'Zhob',province:'Balochistan',icon:'🏔',temp:20,hi:25,lo:7,condition:'Cool & Clear',humidity:28,wind:14,uv:7,visibility:18,pressure:878,feels:17,tag:'MILD',tagClass:'tag-mild',desc:"Zhob sits in a high valley in northeastern Balochistan at roughly 1,400 m altitude. Cool semi-arid highland climate with cold winters and mild summers.",alerts:[{icon:'❄️',title:'COLD NIGHT WARNING',text:'Temperatures expected to dip near 5°C overnight with frost risk.'}],climate:['cool','cold','highland','dry'],forecast:[{day:'MON',icon:'☀️',hi:25,lo:7},{day:'TUE',icon:'☀️',hi:26,lo:8},{day:'WED',icon:'🌤',hi:23,lo:6},{day:'THU',icon:'⛅',hi:20,lo:5},{day:'FRI',icon:'🌦',hi:17,lo:4},{day:'SAT',icon:'⛅',hi:21,lo:6},{day:'SUN',icon:'☀️',hi:24,lo:7}],details:[{label:'Elevation',val:'1,400 m ASL'},{label:'Snow Season',val:'Dec – Feb'}]},
+  {id:'gilgit',name:'Gilgit',province:'Gilgit-Baltistan',icon:'🏔',temp:14,hi:19,lo:5,condition:'Clear & Cold',humidity:38,wind:8,uv:6,visibility:20,pressure:845,feels:11,tag:'MILD',tagClass:'tag-mild',desc:"Capital of Gilgit-Baltistan, surrounded by the Karakoram, Hindukush, and Himalayan ranges. Gateway to the Karakoram Highway and Nanga Parbat.",alerts:[{icon:'❄️',title:'MOUNTAIN FROST ADVISORY',text:'Temperatures near freezing at night. High-altitude passes may have icy conditions.'}],climate:['cool','cold','highland','alpine'],forecast:[{day:'MON',icon:'☀️',hi:19,lo:5},{day:'TUE',icon:'☀️',hi:20,lo:6},{day:'WED',icon:'🌤',hi:18,lo:4},{day:'THU',icon:'⛅',hi:15,lo:3},{day:'FRI',icon:'🌦',hi:12,lo:2},{day:'SAT',icon:'⛅',hi:16,lo:4},{day:'SUN',icon:'☀️',hi:18,lo:5}],details:[{label:'Elevation',val:'1,500 m ASL'},{label:'Nearby Peak',val:'Nanga Parbat (8,126 m)'}]},
+  {id:'skardu',name:'Skardu',province:'Gilgit-Baltistan',icon:'🗻',temp:8,hi:13,lo:-1,condition:'Cold & Clear',humidity:30,wind:6,uv:7,visibility:30,pressure:790,feels:4,tag:'COLD',tagClass:'tag-cold',desc:"Base camp for K2 and the Karakoram giants. At 2,500 m its climate is cold and dry with crystalline skies. Shangrila Lake and Deosai Plateau are nearby.",alerts:[{icon:'❄️',title:'FREEZING TEMPERATURES',text:'Sub-zero overnight temperatures. Winter gear mandatory for trekkers.'}],climate:['cold','highland','alpine','dry'],forecast:[{day:'MON',icon:'☀️',hi:13,lo:-1},{day:'TUE',icon:'☀️',hi:14,lo:0},{day:'WED',icon:'🌤',hi:11,lo:-2},{day:'THU',icon:'⛅',hi:9,lo:-3},{day:'FRI',icon:'🌨',hi:5,lo:-5},{day:'SAT',icon:'⛅',hi:8,lo:-2},{day:'SUN',icon:'☀️',hi:12,lo:-1}],details:[{label:'Elevation',val:'2,500 m ASL'},{label:'Nearby',val:'K2, Deosai & Shangrila Lake'}]},
+  {id:'muzaffarabad',name:'Muzaffarabad',province:'Azad Kashmir',icon:'🏞',temp:22,hi:27,lo:13,condition:'Pleasant & Green',humidity:62,wind:9,uv:7,visibility:15,pressure:930,feels:23,tag:'MILD',tagClass:'tag-mild',desc:"The lush, emerald capital of Azad Kashmir at the confluence of the Neelum and Jhelum rivers. Temperate mountain climate with heavy monsoon rains.",alerts:[{icon:'🌧',title:'LANDSLIDE WATCH',text:'Recent rains have saturated hill slopes. Risk of minor landslides on mountain roads.'}],climate:['mild','humid','green','highland'],forecast:[{day:'MON',icon:'🌤',hi:27,lo:13},{day:'TUE',icon:'☀️',hi:28,lo:14},{day:'WED',icon:'⛅',hi:24,lo:12},{day:'THU',icon:'🌧',hi:20,lo:11},{day:'FRI',icon:'🌦',hi:21,lo:11},{day:'SAT',icon:'⛅',hi:24,lo:12},{day:'SUN',icon:'☀️',hi:26,lo:13}],details:[{label:'Famous For',val:'Neelum Valley & Kashmir beauty'}]},
+  {id:'mirpur',name:'Mirpur',province:'Azad Kashmir',icon:'🌊',temp:25,hi:30,lo:16,condition:'Warm & Pleasant',humidity:57,wind:10,uv:7,visibility:13,pressure:950,feels:27,tag:'MILD',tagClass:'tag-mild',desc:"Known as 'Little London' for its enormous British-Pakistani diaspora. Modern city beside the vast Mangla Reservoir — one of Asia's largest man-made lakes.",alerts:[],climate:['mild','humid','green'],forecast:[{day:'MON',icon:'🌤',hi:30,lo:16},{day:'TUE',icon:'☀️',hi:31,lo:17},{day:'WED',icon:'⛅',hi:27,lo:14},{day:'THU',icon:'🌦',hi:23,lo:13},{day:'FRI',icon:'🌧',hi:22,lo:12},{day:'SAT',icon:'⛅',hi:26,lo:14},{day:'SUN',icon:'☀️',hi:28,lo:15}],details:[{label:'Famous For',"val":"'Little London'"},{label:'Mangla Dam',val:"One of Asia's largest reservoirs"}]},
+  {id:'abbottabad',name:'Abbottabad',province:'Khyber Pakhtunkhwa',icon:'🌲',temp:18,hi:23,lo:10,condition:'Cool & Pleasant',humidity:56,wind:8,uv:6,visibility:16,pressure:920,feels:16,tag:'MILD',tagClass:'tag-mild',desc:"A scenic hill city at 1,260 m altitude. Abbottabad enjoys a distinctly cooler and greener climate. Known for Cadet College, Thandiani hills, and as a popular summer retreat.",alerts:[],climate:['mild','cool','green','highland'],forecast:[{day:'MON',icon:'🌤',hi:23,lo:10},{day:'TUE',icon:'☀️',hi:24,lo:11},{day:'WED',icon:'⛅',hi:20,lo:9},{day:'THU',icon:'🌦',hi:17,lo:8},{day:'FRI',icon:'🌧',hi:16,lo:7},{day:'SAT',icon:'⛅',hi:19,lo:9},{day:'SUN',icon:'☀️',hi:22,lo:10}],details:[{label:'Elevation',val:'1,260 m ASL'},{label:'Famous For',val:'Cadet College & Thandiani'}]},
+  {id:'mardan',name:'Mardan',province:'Khyber Pakhtunkhwa',icon:'🌿',temp:26,hi:32,lo:16,condition:'Warm & Breezy',humidity:44,wind:14,uv:8,visibility:11,pressure:990,feels:28,tag:'MILD',tagClass:'tag-mild',desc:"KPK's second-largest city, surrounded by fertile agricultural land in the Vale of Peshawar. Famous for sugarcane cultivation and ancient Gandhara Buddhist ruins.",alerts:[],climate:['hot','dry','continental'],forecast:[{day:'MON',icon:'☀️',hi:32,lo:16},{day:'TUE',icon:'☀️',hi:33,lo:17},{day:'WED',icon:'🌤',hi:30,lo:15},{day:'THU',icon:'🌤',hi:28,lo:14},{day:'FRI',icon:'⛅',hi:26,lo:13},{day:'SAT',icon:'🌦',hi:24,lo:13},{day:'SUN',icon:'☀️',hi:29,lo:15}],details:[{label:'Famous For',val:'Takht-i-Bahi Gandhara ruins'}]},
+  {id:'mingora',name:'Mingora',province:'Khyber Pakhtunkhwa',icon:'🏔',temp:20,hi:25,lo:10,condition:'Cool Mountain Air',humidity:50,wind:10,uv:7,visibility:18,pressure:895,feels:18,tag:'MILD',tagClass:'tag-mild',desc:"Gateway to the breathtaking Swat Valley, dubbed the 'Switzerland of Pakistan'. Mountain market town with temperate climate perfect for summer escapes.",alerts:[],climate:['mild','cool','green','highland'],forecast:[{day:'MON',icon:'🌤',hi:25,lo:10},{day:'TUE',icon:'☀️',hi:26,lo:11},{day:'WED',icon:'⛅',hi:22,lo:9},{day:'THU',icon:'🌧',hi:18,lo:8},{day:'FRI',icon:'🌦',hi:19,lo:8},{day:'SAT',icon:'⛅',hi:22,lo:9},{day:'SUN',icon:'☀️',hi:24,lo:10}],details:[{label:'Elevation',val:'980 m ASL'},{label:'Famous For',val:"Swat — Pakistan's Switzerland"}]},
+  {id:'chitral',name:'Chitral',province:'Khyber Pakhtunkhwa',icon:'🎭',temp:15,hi:20,lo:4,condition:'Cool Mountain Air',humidity:32,wind:7,uv:6,visibility:25,pressure:870,feels:12,tag:'MILD',tagClass:'tag-mild',desc:"Remote and magnificent Chitral sits in a deep Hindu Kush valley at 1,500 m. Home to the unique Kalash people and their vibrant ancient festivals.",alerts:[],climate:['cool','cold','highland','alpine','dry'],forecast:[{day:'MON',icon:'☀️',hi:20,lo:4},{day:'TUE',icon:'☀️',hi:21,lo:5},{day:'WED',icon:'🌤',hi:18,lo:3},{day:'THU',icon:'⛅',hi:15,lo:2},{day:'FRI',icon:'🌦',hi:13,lo:1},{day:'SAT',icon:'⛅',hi:17,lo:3},{day:'SUN',icon:'☀️',hi:19,lo:4}],details:[{label:'Elevation',val:'1,500 m ASL'},{label:'Famous For',val:'Kalash people & Tirich Mir'}]},
+  {id:'dera_ismail_khan',name:'D.I. Khan',province:'Khyber Pakhtunkhwa',icon:'🏙',temp:33,hi:38,lo:22,condition:'Warm & Dusty',humidity:30,wind:18,uv:9,visibility:9,pressure:988,feels:36,tag:'HOT',tagClass:'tag-hot',desc:"Situated on the west bank of the Indus, D.I. Khan is the southern gateway of KPK and a key trade hub linking Punjab, KPK, and Balochistan.",alerts:[],climate:['hot','dry','continental','arid'],forecast:[{day:'MON',icon:'☀️',hi:38,lo:22},{day:'TUE',icon:'☀️',hi:39,lo:23},{day:'WED',icon:'🌤',hi:37,lo:21},{day:'THU',icon:'☀️',hi:38,lo:22},{day:'FRI',icon:'🌤',hi:36,lo:21},{day:'SAT',icon:'☀️',hi:37,lo:21},{day:'SUN',icon:'☀️',hi:38,lo:22}],details:[{label:'Trade Hub',val:'Punjab–KPK–Balochistan junction'}]}
+];
+
+const CLIMATE_PREFS = [
+  {id:'hot',label:'Hot Weather (30°C+)',icon:'🔥'},{id:'mild',label:'Mild / Comfortable',icon:'🌤'},
+  {id:'cool',label:'Cool Temperatures',icon:'❄️'},{id:'cold',label:'Cold / Snowy',icon:'🌨'},
+  {id:'dry',label:'Dry / Low Humidity',icon:'🌵'},{id:'humid',label:'Humid / Lush',icon:'💧'},
+  {id:'monsoon',label:'Monsoon Rains',icon:'🌧'},{id:'coastal',label:'Coastal / Sea Breeze',icon:'🌊'},
+  {id:'highland',label:'High Altitude / Mountain',icon:'🏔'},{id:'alpine',label:'Alpine / Trekking',icon:'🗻'},
+  {id:'green',label:'Green / Scenic',icon:'🌿'},{id:'arid',label:'Arid Desert',icon:'🏜'}
+];
+
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAY_NAMES = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+
+// ===================== API CITY QUERIES =====================
+const CITY_QUERIES = {
+  karachi:'Karachi,Pakistan',hyderabad:'25.3960,68.3578',nawabshah:'26.2442,68.4100',
+  sukkur:'Sukkur,Pakistan',jacobabad:'Jacobabad,Pakistan',larkana:'Larkana,Pakistan',
+  lahore:'Lahore,Pakistan',faisalabad:'Faisalabad,Pakistan',rawalpindi:'Rawalpindi,Pakistan',
+  gujranwala:'Gujranwala,Pakistan',sialkot:'Sialkot,Pakistan',sargodha:'Sargodha,Pakistan',
+  multan:'Multan,Pakistan',bahawalpur:'Bahawalpur,Pakistan',rahim_yar_khan:'28.4212,70.2989',
+  sahiwal:'Sahiwal,Pakistan',dera_ghazi_khan:'30.0574,70.6352',islamabad:'Islamabad,Pakistan',
+  peshawar:'Peshawar,Pakistan',mardan:'Mardan,Pakistan',mingora:'Mingora,Pakistan',
+  abbottabad:'Abbottabad,Pakistan',chitral:'Chitral,Pakistan',dera_ismail_khan:'31.8326,70.9017',
+  quetta:'Quetta,Pakistan',gwadar:'Gwadar,Pakistan',turbat:'Turbat,Pakistan',
+  khuzdar:'27.8120,66.6160',zhob:'Zhob,Pakistan',gilgit:'Gilgit,Pakistan',
+  skardu:'Skardu,Pakistan',muzaffarabad:'Muzaffarabad,Pakistan',mirpur:'33.1470,73.7490'
+};
+
+// ===================== STATE =====================
+let currentFilter = 'all';
+let liveChartsBuilt = false;
+let chartsInit = false;
+let liveChartRefs = {};
+
+// ===================== PARTICLES =====================
+function initParticles() {
+  const container = document.getElementById('particles');
+  if (!container) return;
+  const colors = ['var(--ember)','var(--gold)','var(--sky)','var(--storm)'];
+  for (let i = 0; i < 25; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `left:${Math.random()*100}%;--dur:${6+Math.random()*12}s;--delay:${-Math.random()*18}s;--dx:${(Math.random()-0.5)*80}px;background:${colors[Math.floor(Math.random()*colors.length)]};width:${1+Math.random()*3}px;height:${1+Math.random()*3}px;`;
+    container.appendChild(p);
+  }
+}
+
+// ===================== LIVE CLOCK =====================
+function updateClock() {
+  const el = document.getElementById('nav-time');
+  if (!el) return;
+  el.textContent = new Date().toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Karachi'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ===================== SCROLL =====================
+window.addEventListener('scroll', () => {
+  document.getElementById('main-nav').classList.toggle('scrolled', window.scrollY > 20);
+  document.getElementById('scroll-top').classList.toggle('visible', window.scrollY > 300);
+});
+
+// ===================== NAV =====================
+function showSection(id, el) {
+  document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  if (el) el.classList.add('active');
+  closeMenu();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (id === 'data') initCharts();
+  if (id === 'planner') initPlanner();
+}
+function toggleMenu() {
+  document.getElementById('nav-links').classList.toggle('open');
+  document.getElementById('hamburger').classList.toggle('open');
+}
+function closeMenu() {
+  document.getElementById('nav-links').classList.remove('open');
+  document.getElementById('hamburger').classList.remove('open');
+}
+
+// ===================== HERO CARD =====================
+function buildHeroCard() {
+  const city = CITIES[0]; // Karachi
+  const fdays = city.forecast.slice(0, 4).map(f => `
+    <div class="hwc-fday">
+      <div class="hwc-fday-name">${f.day}</div>
+      <div class="hwc-fday-icon">${f.icon}</div>
+      <div class="hwc-fday-hi">${f.hi}°</div>
+      <div class="hwc-fday-lo">${f.lo}°</div>
+    </div>`).join('');
+  document.getElementById('hero-wc').innerHTML = `
+    <div class="hwc-header">
+      <div><div class="hwc-city">${city.name}</div><div class="hwc-country">Sindh · Pakistan</div></div>
+      <div class="hwc-live-dot">LIVE</div>
+    </div>
+    <div class="hwc-temp-row">
+      <div class="hwc-icon" id="hero-orb">${city.icon}</div>
+      <div class="hwc-temp">${city.temp}<sup>°C</sup></div>
+    </div>
+    <div class="hwc-condition">${city.condition}</div>
+    <div class="hwc-grid">
+      <div class="hwc-stat"><div class="hwc-stat-lbl">Humidity</div><div class="hwc-stat-val">${city.humidity}%</div></div>
+      <div class="hwc-stat"><div class="hwc-stat-lbl">Wind</div><div class="hwc-stat-val">${city.wind} km/h</div></div>
+      <div class="hwc-stat"><div class="hwc-stat-lbl">Feels Like</div><div class="hwc-stat-val">${city.feels}°C</div></div>
+      <div class="hwc-stat"><div class="hwc-stat-lbl">UV Index</div><div class="hwc-stat-val">${city.uv}/10</div></div>
+    </div>
+    <div class="hwc-forecast">${fdays}</div>`;
+}
+
+// ===================== CITY CARDS =====================
+let activeCards = [];
+function buildCityCards() {
+  const grid = document.getElementById('city-grid');
+  const colorMap = { 'tag-hot':'rgba(255,107,53,0.12)', 'tag-mild':'rgba(52,211,153,0.1)', 'tag-cold':'rgba(56,189,248,0.1)', 'tag-rain':'rgba(129,140,248,0.1)' };
+  activeCards = [];
+
+  CITIES.forEach((city, idx) => {
+    const bg = colorMap[city.tagClass] || 'rgba(255,255,255,0.04)';
+    const card = document.createElement('div');
+    card.className = 'city-card';
+    card.dataset.id = city.id;
+    card.dataset.tag = city.tagClass;
+    card.dataset.name = city.name.toLowerCase();
+    card.style.animationDelay = `${idx * 0.04}s`;
+    card.innerHTML = `
+      <div class="card-banner" style="background:linear-gradient(135deg,${bg},var(--surface2));">
+        <div class="card-banner-glow" style="background:radial-gradient(circle at 30% 50%,${bg},transparent 60%);"></div>
+        <div class="card-banner-emoji">${city.icon}</div>
+        <div class="card-banner-temp">${city.temp}<sup>°</sup></div>
+      </div>
+      <div class="card-body">
+        <div class="card-tag ${city.tagClass}">${city.tag} · ${city.province}</div>
+        <h3>${city.name}</h3>
+        <div class="card-province">${city.condition}</div>
+        <div class="card-desc">${city.desc.slice(0,110)}…</div>
+        <div class="card-metrics">
+          <div class="cm-item"><div class="cm-val">${city.hi}°/${city.lo}°</div><div class="cm-lbl">Hi/Lo</div></div>
+          <div class="cm-item"><div class="cm-val">${city.humidity}%</div><div class="cm-lbl">Humidity</div></div>
+          <div class="cm-item"><div class="cm-val">${city.wind}</div><div class="cm-lbl">km/h</div></div>
+          <div class="cm-item"><div class="cm-val">${city.uv}</div><div class="cm-lbl">UV</div></div>
+        </div>
+      </div>`;
+    card.onclick = () => showCity(city.id);
+    grid.appendChild(card);
+    activeCards.push(card);
+  });
+  updateCitiesCount();
+}
+
+function filterCities() {
+  const q = document.getElementById('city-search').value.toLowerCase().trim();
+  let visible = 0;
+  document.querySelectorAll('.city-card').forEach(card => {
+    const name = card.dataset.name || '';
+    const tagMatch = currentFilter === 'all' || card.dataset.tag === `tag-${currentFilter}`;
+    const nameMatch = !q || name.includes(q);
+    const show = tagMatch && nameMatch;
+    card.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  updateCitiesCount(visible);
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterCities();
+}
+
+function updateCitiesCount(n) {
+  const total = n !== undefined ? n : CITIES.length;
+  document.getElementById('cities-count').textContent = `${total} city${total !== 1 ? 'ies' : 'y'}`;
+}
+
+// ===================== SHOW CITY DETAIL =====================
+function showCity(id) {
+  const city = CITIES.find(c => c.id === id);
+  if (!city) return;
+
+  const forecastHTML = city.forecast.map(f => `
+    <div class="fd">
+      <div class="d-name">${f.day}</div>
+      <div class="d-icon">${f.icon}</div>
+      <div class="d-hi">${f.hi}°</div>
+      <div class="d-lo">${f.lo}°</div>
+    </div>`).join('');
+
+  const alertsHTML = city.alerts.map(a => `
+    <div class="alert-item">
+      <div class="alert-ico">${a.icon}</div>
+      <div class="alert-body"><strong>${a.title}</strong>${a.text}</div>
+    </div>`).join('') || `<p style="color:var(--muted);font-size:0.85rem;padding:0.5rem 0;">✅ No active weather alerts for this city.</p>`;
+
+  const detailsHTML = (city.details || []).map(d => `
+    <div class="cg-item">
+      <div class="cg-lbl">${d.label}</div>
+      <div class="cg-val">${d.val}</div>
+    </div>`).join('');
+
+  document.getElementById('detail-wrap').innerHTML = `
+    <div style="max-width:1400px;margin:0 auto;padding:2rem 5rem 0.5rem;"><button class="back-btn" onclick="showSection('cities',document.querySelectorAll('.nav-links a')[1])">← Back to Cities</button></div>
+    <div class="detail-header">
+      <div class="detail-top">
+        <div class="detail-left">
+          <div class="detail-city-name">${city.name}</div>
+          <div class="detail-province">${city.province} · Pakistan</div>
+          <div class="detail-temp-display">
+            <div class="dt-main-temp">${city.temp}<sup>°C</sup></div>
+            <div class="dt-side">
+              <div class="dt-side-item">Hi <strong>${city.hi}°C</strong></div>
+              <div class="dt-side-item">Lo <strong>${city.lo}°C</strong></div>
+              <div class="dt-side-item" style="font-size:1.8rem;margin-top:0.25rem;">${city.icon}</div>
+            </div>
+          </div>
+          <div class="dt-condition">${city.condition}</div>
+        </div>
+        <div class="detail-right">
+          <div class="feels-box">
+            <div class="feels-lbl">Feels Like</div>
+            <div class="feels-val">${city.feels}°</div>
+            <div class="feels-extras">
+              <span>💨 Wind: ${city.wind} km/h</span>
+              <span>☀️ UV Index: ${city.uv}/10</span>
+              <span>🔵 Pressure: ${city.pressure} hPa</span>
+              <span>👁 Visibility: ${city.visibility} km</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-stats-row">
+      <div class="ds-card"><div class="ds-icon">💧</div><div class="ds-val">${city.humidity}%</div><div class="ds-lbl">Humidity</div></div>
+      <div class="ds-card"><div class="ds-icon">💨</div><div class="ds-val">${city.wind}<small style="font-size:0.8rem"> km/h</small></div><div class="ds-lbl">Wind Speed</div></div>
+      <div class="ds-card"><div class="ds-icon">👁</div><div class="ds-val">${city.visibility}<small style="font-size:0.8rem"> km</small></div><div class="ds-lbl">Visibility</div></div>
+      <div class="ds-card"><div class="ds-icon">🌡</div><div class="ds-val">${city.hi}°C</div><div class="ds-lbl">Today's High</div></div>
+      <div class="ds-card"><div class="ds-icon">🌙</div><div class="ds-val">${city.lo}°C</div><div class="ds-lbl">Tonight's Low</div></div>
+      <div class="ds-card"><div class="ds-icon">☀️</div><div class="ds-val">${city.uv}<small style="font-size:0.8rem">/10</small></div><div class="ds-lbl">UV Index</div></div>
+    </div>
+    <div class="detail-content">
+      <div class="detail-section full-width">
+        <h3><span>📅</span> 7-Day Forecast</h3>
+        <div class="forecast-row">${forecastHTML}</div>
+        <div class="mini-temp-chart"><canvas id="detail-forecast-chart"></canvas></div>
+      </div>
+      <div class="detail-section">
+        <h3><span>⚠️</span> Active Alerts</h3>
+        ${alertsHTML}
+      </div>
+      <div class="detail-section">
+        <h3><span>📍</span> About This City</h3>
+        <p class="detail-desc">${city.desc}</p>
+      </div>
+      ${detailsHTML ? `<div class="detail-section full-width"><h3><span>📊</span> Climate Profile</h3><div class="climate-grid">${detailsHTML}</div></div>` : ''}
+    </div>`;
+
+  showSection('detail', null);
+
+  // Build mini forecast chart
+  setTimeout(() => {
+    const ctx = document.getElementById('detail-forecast-chart');
+    if (!ctx) return;
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: city.forecast.map(f => f.day),
+        datasets: [
+          { label: 'High °C', data: city.forecast.map(f => f.hi), borderColor: '#ff6b35', backgroundColor: 'rgba(255,107,53,0.08)', tension: 0.4, fill: true, pointRadius: 4, pointBackgroundColor: '#ff6b35' },
+          { label: 'Low °C', data: city.forecast.map(f => f.lo), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.06)', tension: 0.4, fill: true, pointRadius: 4, pointBackgroundColor: '#38bdf8' }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#9ca3af', font: { family: 'Outfit' } } } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { family: 'Outfit' } } },
+          y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { family: 'Outfit' }, callback: v => v + '°' } }
+        }
+      }
+    });
+  }, 100);
+}
+
+// ===================== CHARTS =====================
+const CHART_DEFAULTS = {
+  GRID: 'rgba(255,255,255,0.04)',
+  TICK: '#6b7280',
+  get SCALE() {
+    return {
+      x: { grid:{ color:this.GRID }, ticks:{ color:this.TICK, font:{family:'Outfit',size:11} } },
+      y: { grid:{ color:this.GRID }, ticks:{ color:this.TICK, font:{family:'Outfit',size:11} } }
+    };
+  },
+  LEGEND: { labels:{ color:'#9ca3af', boxWidth:14, font:{family:'Outfit',size:12} } }
+};
+
+function initCharts() {
+  if (chartsInit) return;
+  chartsInit = true;
+  const S = CHART_DEFAULTS.SCALE;
+  const L = CHART_DEFAULTS.LEGEND;
+
+  // Temperature
+  new Chart(document.getElementById('chart-temp'), {
+    type: 'line',
+    data: { labels: MONTHS, datasets: [
+      { label:'Karachi', data:[19,21,26,30,34,34,32,31,30,28,24,20], borderColor:'#ff6b35', backgroundColor:'rgba(255,107,53,0.05)', tension:0.4, fill:false, pointRadius:3 },
+      { label:'Lahore', data:[12,15,21,28,34,38,36,35,32,26,19,13], borderColor:'#fb7185', backgroundColor:'rgba(251,113,133,0.05)', tension:0.4, fill:false, pointRadius:3 },
+      { label:'Islamabad', data:[8,11,16,22,27,31,30,29,26,20,14,9], borderColor:'#34d399', backgroundColor:'rgba(52,211,153,0.05)', tension:0.4, fill:false, pointRadius:3 },
+      { label:'Quetta', data:[1,4,10,16,22,26,26,25,20,13,7,2], borderColor:'#38bdf8', backgroundColor:'rgba(56,189,248,0.05)', tension:0.4, fill:false, pointRadius:3 },
+      { label:'Peshawar', data:[7,11,18,25,32,37,36,35,30,22,14,8], borderColor:'#fbbf24', backgroundColor:'rgba(251,191,36,0.05)', tension:0.4, fill:false, pointRadius:3 },
+      { label:'Multan', data:[11,14,21,28,36,41,40,38,34,27,19,12], borderColor:'#818cf8', backgroundColor:'rgba(129,140,248,0.05)', tension:0.4, fill:false, pointRadius:3 }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:L }, scales:{ ...S, y:{...S.y, ticks:{...S.y.ticks, callback:v=>v+'°C'}} } }
+  });
+
+  // Rainfall
+  new Chart(document.getElementById('chart-rain'), {
+    type: 'bar',
+    data: { labels: MONTHS, datasets: [
+      { label:'Islamabad', data:[60,70,80,50,25,60,238,265,95,25,20,50], backgroundColor:'rgba(255,107,53,0.75)', borderRadius:4 },
+      { label:'Lahore', data:[22,24,28,20,15,25,77,69,38,8,5,15], backgroundColor:'rgba(52,211,153,0.75)', borderRadius:4 },
+      { label:'Karachi', data:[8,5,5,2,1,13,60,58,18,2,2,5], backgroundColor:'rgba(251,191,36,0.75)', borderRadius:4 },
+      { label:'Peshawar', data:[35,40,45,25,12,20,35,30,18,8,20,30], backgroundColor:'rgba(56,189,248,0.75)', borderRadius:4 },
+      { label:'Muzaffarabad', data:[80,90,110,70,50,80,280,310,120,40,55,75], backgroundColor:'rgba(129,140,248,0.75)', borderRadius:4 }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:L }, scales:{ ...S, y:{...S.y, ticks:{...S.y.ticks, callback:v=>v+' mm'}} } }
+  });
+
+  // Humidity
+  new Chart(document.getElementById('chart-humid'), {
+    type: 'line',
+    data: { labels: MONTHS, datasets: [
+      { label:'Karachi (Coastal)', data:[65,63,62,65,70,76,80,82,78,72,67,64], borderColor:'#ff6b35', tension:0.4, fill:true, backgroundColor:'rgba(255,107,53,0.06)' },
+      { label:'Lahore', data:[68,58,45,35,30,35,60,68,58,45,55,68], borderColor:'#38bdf8', tension:0.4, fill:true, backgroundColor:'rgba(56,189,248,0.06)' },
+      { label:'Islamabad', data:[70,60,52,40,38,50,75,78,65,52,60,72], borderColor:'#34d399', tension:0.4, fill:false, borderDash:[5,5] },
+      { label:'Quetta (Dry)', data:[55,45,35,28,22,18,25,28,22,28,40,55], borderColor:'#fbbf24', tension:0.4, fill:false, borderDash:[5,5] }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:L }, scales:{ ...S, y:{...S.y, max:100, ticks:{...S.y.ticks, callback:v=>v+'%'}} } }
+  });
+
+  // Extremes
+  new Chart(document.getElementById('chart-extreme'), {
+    type: 'bar',
+    data: {
+      labels: ['Jacobabad','Nawabshah','Turbat','Hyderabad','Sukkur','Lahore','Multan','Karachi','Quetta','Peshawar','Gilgit','Skardu','Murree'],
+      datasets: [
+        { label:'Record High (°C)', data:[52,50.2,53.7,50,51,47,48,45,38,46,35,38,38], backgroundColor:'rgba(255,107,53,0.8)', borderRadius:5 },
+        { label:'Record Low (°C)', data:[2,3,5,5,3,-2,0,6,-18,-3,-15,-25,-12], backgroundColor:'rgba(56,189,248,0.8)', borderRadius:5 }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:L }, scales:{ ...S, y:{...S.y, ticks:{...S.y.ticks, callback:v=>v+'°C'}} } }
+  });
+}
+
+function buildLiveCharts() {
+  if (liveChartsBuilt) { updateLiveCharts(); return; }
+  liveChartsBuilt = true;
+
+  const S = CHART_DEFAULTS.SCALE;
+  const L = CHART_DEFAULTS.LEGEND;
+  const names = CITIES.map(c => c.name);
+  const temps = CITIES.map(c => c.temp);
+  const humids = CITIES.map(c => c.humidity);
+  const winds = CITIES.map(c => c.wind);
+
+  const tempColors = temps.map(t => t >= 40 ? 'rgba(255,107,53,0.85)' : t >= 30 ? 'rgba(251,191,36,0.85)' : t >= 20 ? 'rgba(52,211,153,0.85)' : 'rgba(56,189,248,0.85)');
+  const humidColors = humids.map(h => h >= 70 ? 'rgba(56,189,248,0.85)' : h >= 50 ? 'rgba(52,211,153,0.85)' : h >= 30 ? 'rgba(251,191,36,0.85)' : 'rgba(255,107,53,0.85)');
+
+  liveChartRefs.temp = new Chart(document.getElementById('chart-live-temp'), {
+    type: 'bar',
+    data: { labels: names, datasets: [{ label:'Temperature °C', data: temps, backgroundColor: tempColors, borderRadius:4 }] },
+    options: { responsive:true, maintainAspectRatio:false, indexAxis:'y', plugins:{ legend:{display:false} }, scales:{ x:{...S.x, ticks:{...S.x.ticks, callback:v=>v+'°'}}, y:{...S.y, ticks:{...S.y.ticks, font:{size:10,family:'Outfit'}}} } }
+  });
+
+  liveChartRefs.humid = new Chart(document.getElementById('chart-live-humid'), {
+    type: 'bar',
+    data: { labels: names, datasets: [{ label:'Humidity %', data: humids, backgroundColor: humidColors, borderRadius:4 }] },
+    options: { responsive:true, maintainAspectRatio:false, indexAxis:'y', plugins:{ legend:{display:false} }, scales:{ x:{...S.x, max:100, ticks:{...S.x.ticks, callback:v=>v+'%'}}, y:{...S.y, ticks:{...S.y.ticks, font:{size:10,family:'Outfit'}}} } }
+  });
+
+  liveChartRefs.wind = new Chart(document.getElementById('chart-live-wind'), {
+    type: 'bar',
+    data: { labels: names, datasets: [{ label:'Wind km/h', data: winds, backgroundColor:'rgba(129,140,248,0.75)', borderRadius:4 }] },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} }, scales:{ x:{...S.x, ticks:{...S.x.ticks, font:{size:10,family:'Outfit'}}}, y:{...S.y, ticks:{...S.y.ticks, callback:v=>v+' km/h'}} } }
+  });
+}
+
+function updateLiveCharts() {
+  if (!liveChartsBuilt) return;
+  const temps = CITIES.map(c => c.temp);
+  const humids = CITIES.map(c => c.humidity);
+  const winds = CITIES.map(c => c.wind);
+  const tempColors = temps.map(t => t >= 40 ? 'rgba(255,107,53,0.85)' : t >= 30 ? 'rgba(251,191,36,0.85)' : t >= 20 ? 'rgba(52,211,153,0.85)' : 'rgba(56,189,248,0.85)');
+  const humidColors = humids.map(h => h >= 70 ? 'rgba(56,189,248,0.85)' : h >= 50 ? 'rgba(52,211,153,0.85)' : h >= 30 ? 'rgba(251,191,36,0.85)' : 'rgba(255,107,53,0.85)');
+
+  if (liveChartRefs.temp) { liveChartRefs.temp.data.datasets[0].data = temps; liveChartRefs.temp.data.datasets[0].backgroundColor = tempColors; liveChartRefs.temp.update('active'); }
+  if (liveChartRefs.humid) { liveChartRefs.humid.data.datasets[0].data = humids; liveChartRefs.humid.data.datasets[0].backgroundColor = humidColors; liveChartRefs.humid.update('active'); }
+  if (liveChartRefs.wind) { liveChartRefs.wind.data.datasets[0].data = winds; liveChartRefs.wind.update('active'); }
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.ctab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.chart-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-' + id).classList.add('active');
+  if (id === 'live') buildLiveCharts();
+}
+
+// ===================== PLANNER =====================
+function initPlanner() {
+  const g = document.getElementById('pref-grid');
+  if (g.children.length) return;
+  CLIMATE_PREFS.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'pref-chip';
+    el.dataset.id = p.id;
+    el.innerHTML = `${p.icon} ${p.label}<div class="chip-chk"></div>`;
+    el.onclick = function() {
+      this.classList.toggle('checked');
+      this.querySelector('.chip-chk').textContent = this.classList.contains('checked') ? '✓' : '';
+    };
+    g.appendChild(el);
+  });
+}
+
+function runPlanner() {
+  const sel = Array.from(document.querySelectorAll('.pref-chip.checked')).map(c => c.dataset.id);
+  if (!sel.length) { alert('Please select at least one climate preference.'); return; }
+  const results = CITIES.map(city => {
+    const matched = city.climate.filter(c => sel.includes(c));
+    const pct = Math.round((matched.length / Math.max(sel.length, city.climate.length)) * 100);
+    return { city, matched, pct };
+  }).filter(r => r.pct > 0).sort((a,b) => b.pct - a.pct);
+
+  const c = document.getElementById('planner-result');
+  if (!results.length) { c.style.display = 'block'; c.innerHTML = '<p style="color:var(--muted);padding:1rem 0;">No matches found. Try selecting different preferences.</p>'; return; }
+
+  let html = `<div class="result-heading">Best Matches for Your Preferences</div>`;
+  results.forEach((r, i) => {
+    const pctClass = r.pct >= 60 ? 'pct-hi' : r.pct >= 30 ? 'pct-mid' : 'pct-lo';
+    const barColor = r.pct >= 60 ? '#34d399' : r.pct >= 30 ? '#fbbf24' : '#6b7280';
+    const badges = r.matched.map(m => { const pref = CLIMATE_PREFS.find(p => p.id === m); return `<span class="res-badge">${pref ? pref.icon+' '+pref.label : m}</span>`; }).join('');
+    html += `<div class="res-card"><div class="res-header" onclick="toggleResult(this)"><div><div class="res-city-name">${r.city.icon} ${r.city.name}<span class="res-province">— ${r.city.province}</span></div><div class="res-traits">${r.matched.length} of ${r.city.climate.length} climate traits matched</div></div><div class="res-right"><div class="res-bar-track"><div class="res-bar" style="width:${r.pct}%;background:${barColor};"></div></div><span class="res-pct ${pctClass}">${r.pct}%</span><span class="res-toggle ${i===0?'open':''}">${i===0?'▼':'▶'}</span></div></div><div class="res-body ${i===0?'open':''}"><p>${r.city.desc}</p><div style="font-size:0.82rem;color:var(--muted2);margin-bottom:0.75rem;">Now: <strong style="color:var(--ember)">${r.city.temp}°C — ${r.city.condition}</strong></div><div class="res-badges">${badges}</div><button class="btn-main btn-ghost" onclick="showCity('${r.city.id}')" style="font-size:0.82rem;padding:0.45rem 1rem;margin-top:0.25rem;">View Full Forecast →</button></div></div>`;
+  });
+
+  c.style.display = 'block';
+  c.innerHTML = html;
+  c.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function toggleResult(h) {
+  const b = h.nextElementSibling;
+  b.classList.toggle('open');
+  const t = h.querySelector('.res-toggle');
+  t.textContent = b.classList.contains('open') ? '▼' : '▶';
+  t.classList.toggle('open', b.classList.contains('open'));
+}
+
+function clearPrefs() {
+  document.querySelectorAll('.pref-chip').forEach(c => { c.classList.remove('checked'); c.querySelector('.chip-chk').textContent = ''; });
+  document.getElementById('planner-result').style.display = 'none';
+}
+
+// ===================== WEATHER API =====================
+function conditionToEmoji(text) {
+  const t = (text || '').toLowerCase();
+  if (t.includes('thunder') || t.includes('storm')) return '⛈';
+  if (t.includes('heavy rain') || t.includes('torrential')) return '🌧';
+  if (t.includes('rain') || t.includes('drizzle') || t.includes('shower')) return '🌦';
+  if (t.includes('snow') || t.includes('blizzard')) return '❄️';
+  if (t.includes('sleet') || t.includes('ice')) return '🌨';
+  if (t.includes('fog') || t.includes('mist')) return '🌫';
+  if (t.includes('haz') || t.includes('smoke') || t.includes('dust') || t.includes('sand')) return '🌪';
+  if (t.includes('overcast')) return '☁️';
+  if (t.includes('partly') || t.includes('mostly sunny')) return '🌤';
+  if (t.includes('cloud') || t.includes('cloudy')) return '⛅';
+  if (t.includes('sunny') || t.includes('clear') || t.includes('fair')) return '☀️';
+  return '🌤';
+}
+
+function tagFromData(temp, condText) {
+  const t = (condText || '').toLowerCase();
+  if (t.includes('rain') || t.includes('storm') || t.includes('shower') || t.includes('drizzle')) return { tag:'RAIN', tagClass:'tag-rain' };
+  if (temp >= 35) return { tag:'HOT', tagClass:'tag-hot' };
+  if (temp >= 22) return { tag:'WARM', tagClass:'tag-hot' };
+  if (temp >= 12) return { tag:'MILD', tagClass:'tag-mild' };
+  return { tag:'COLD', tagClass:'tag-cold' };
+}
+
+function mapWeatherData(apiData, cityTemplate) {
+  const cur = apiData.current;
+  const fdays = (apiData.forecast?.forecastday || []).map(fd => {
+    const d = new Date(fd.date + 'T12:00:00');
+    return { day:DAY_NAMES[d.getDay()], icon:conditionToEmoji(fd.day?.condition?.text||''), hi:Math.round(fd.day?.maxtemp_c??0), lo:Math.round(fd.day?.mintemp_c??0) };
+  });
+  while (fdays.length < 7) fdays.push({ day:'—', icon:'🌤', hi:'—', lo:'—' });
+  const temp = Math.round(cur.temp_c);
+  const condText = cur.condition?.text || cityTemplate.condition;
+  const tagData = tagFromData(temp, condText);
+  const apiAlerts = (apiData.alerts?.alert || []).map(a => ({ icon:'⚠️', title:(a.event||a.headline||'WEATHER ALERT').toUpperCase(), text:a.desc||a.headline||'' }));
+  return { ...cityTemplate, temp, hi:Math.round(apiData.forecast?.forecastday?.[0]?.day?.maxtemp_c??cur.temp_c+3), lo:Math.round(apiData.forecast?.forecastday?.[0]?.day?.mintemp_c??cur.temp_c-4), condition:condText, humidity:Math.round(cur.humidity), wind:Math.round(cur.wind_kph), uv:Math.round(cur.uv??cityTemplate.uv), visibility:Math.round(cur.vis_km??cityTemplate.visibility), pressure:Math.round(cur.pressure_mb??cityTemplate.pressure), feels:Math.round(cur.feelslike_c), icon:conditionToEmoji(condText), tag:tagData.tag, tagClass:tagData.tagClass, forecast:fdays, alerts:apiAlerts.length ? apiAlerts : cityTemplate.alerts, _live:true };
+}
+
+async function fetchCityWeather(key, query) {
+  const url = `https://api.weatherapi.com/v1/forecast.json?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&days=7&aqi=no&alerts=yes`;
+  const res = await fetch(url);
+  if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(err?.error?.message||`HTTP ${res.status}`); }
+  return res.json();
+}
+
+function setApiStatus(type, msg) {
+  const el = document.getElementById('api-status');
+  el.style.display = msg ? 'inline-block' : 'none';
+  el.className = 'apib-status ' + (type || '');
+  el.textContent = msg;
+}
+
+async function fetchAllCities(key) {
+  setApiStatus('loading', '⟳ Fetching live data…');
+  document.getElementById('last-updated').style.display = 'none';
+  const ids = Object.keys(CITY_QUERIES);
+  const results = await Promise.allSettled(ids.map(id => fetchCityWeather(key, CITY_QUERIES[id])));
+  let successCount = 0, errorMessages = [];
+  results.forEach((result, i) => {
+    const id = ids[i];
+    const idx = CITIES.findIndex(c => c.id === id);
+    if (idx === -1) return;
+    if (result.status === 'fulfilled') { CITIES[idx] = mapWeatherData(result.value, CITIES[idx]); successCount++; }
+    else { errorMessages.push(result.reason.message||'Unknown error'); }
+  });
+
+  // Refresh UI
+  buildHeroCard();
+  const grid = document.getElementById('city-grid');
+  grid.innerHTML = '';
+  buildCityCards();
+  if (liveChartsBuilt) updateLiveCharts();
+
+  // Update hottest stat
+  const hottest = Math.max(...CITIES.map(c => c.temp));
+  document.getElementById('stat-hottest').textContent = hottest;
+
+  if (successCount === 0) {
+    let errorMsg = '✕ Unknown error';
+    if (errorMessages.some(m => m.toLowerCase().includes('api key'))) errorMsg = '✕ Invalid API key';
+    else if (errorMessages.some(m => m.includes('Failed to fetch')||m.includes('NetworkError'))) errorMsg = '✕ Network error';
+    else errorMsg = '✕ ' + errorMessages[0];
+    setApiStatus('err', errorMsg);
+    return false;
+  }
+  setApiStatus('ok', `✓ Live · ${successCount}/${ids.length} cities`);
+  const now = new Date();
+  const upd = document.getElementById('last-updated');
+  upd.textContent = `Updated ${now.toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'})}`;
+  upd.style.display = 'inline-block';
+  clearTimeout(window._refreshTimer);
+  window._refreshTimer = setTimeout(() => fetchAllCities(key), 10 * 60 * 1000);
+  return true;
+}
+
+async function saveAndFetch() {
+  const input = document.getElementById('api-key-input');
+  const key = input.value.trim();
+  if (!key) { setApiStatus('err', '✕ Please enter an API key'); return; }
+  const ok = await fetchAllCities(key);
+  if (ok) {
+    try { localStorage.setItem('pw_api_key', key); } catch(e) {}
+    setTimeout(() => { input.value = ''; input.placeholder = 'Key saved — enter new key to switch'; }, 600);
+  }
+}
+
+function dismissBanner() {
+  document.getElementById('api-banner').classList.add('hidden');
+  document.body.classList.remove('has-banner');
+}
+
+// ===================== HERO ORB ROTATION =====================
+const WEATHER_ORBS = ['🌤','⛅','🌦','☀️','🌧','❄️','🌩','🌫','🌪','⛈'];
+let orbIdx = 0;
+setInterval(() => {
+  const el = document.getElementById('hero-orb');
+  if (el) {
+    el.style.transform = 'scale(0.8)';
+    setTimeout(() => { orbIdx = (orbIdx + 1) % WEATHER_ORBS.length; el.textContent = WEATHER_ORBS[orbIdx]; el.style.transform = 'scale(1)'; }, 200);
+  }
+}, 3500);
+
+// ===================== INIT =====================
+document.body.classList.add('has-banner');
+initParticles();
+buildHeroCard();
+buildCityCards();
+
+// Auto-load saved key
+(async () => {
+  let saved = null;
+  try { saved = localStorage.getItem('pw_api_key'); } catch(e) {}
+  if (saved) { document.getElementById('api-key-input').value = saved; await fetchAllCities(saved); }
+})();
+</script>
+</body>
+</html>
